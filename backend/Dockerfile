@@ -12,4 +12,4 @@ RUN useradd -m app && mkdir -p /data/media && chown -R app /data /app /models
 ENV HF_HUB_OFFLINE=1
 USER app
 EXPOSE 8000
-CMD ["gunicorn", "config.wsgi:application", "-b", "0.0.0.0:8000", "-w", "3", "--timeout", "120", "--access-logfile", "-"]
+CMD ["gunicorn", "config.wsgi:application", "-b", "0.0.0.0:8000", "-k", "gthread", "-w", "2", "--threads", "8", "--timeout", "180", "--access-logfile", "-"]
