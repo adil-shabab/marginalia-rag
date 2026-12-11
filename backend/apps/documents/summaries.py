@@ -111,13 +111,36 @@ def _doc_ref(title: str) -> str:
     return title if proper else "the " + _about(title)
 
 
+_ABBREV = re.compile(r"(?:\b(?:Mr|Ms|Mrs|Dr|No|Co|Ltd|Inc|vs|etc|e\.g|i\.e|approx|Pvt)\.|\b[A-Z]\.)$")
+_LIST_NO = re.compile(r"^\d{1,2}\.$")
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split on . ! ? – but not after 'Mr.', 'No.', 'Pvt.', initials or list numbers like '2.'."""
+    out, buf = [], ""
+    for piece in re.split(r"(?<=[.!?])\s+", text):
+        # "2." starts the next numbered sentence – unless it follows "No." ("flat No. 14.").
+        if _LIST_NO.match(piece) and not (buf and _ABBREV.search(buf)):
+            if buf:
+                out.append(buf)
+            buf = piece
+            continue
+        buf = f"{buf} {piece}" if buf else piece
+        if not _ABBREV.search(buf):
+            out.append(buf)
+            buf = ""
+    if buf:
+        out.append(buf)
+    return out
+
+
 def extractive_summary(title, chunks):
     """No-LLM fallback: first sentences of prose + questions built from section headings and table rows."""
     from .safety import is_suspicious
 
     prose = " ".join(c for c in chunks if not c.startswith("|"))
     # Never repeat injected instructions back to the user as if they were a summary.
-    sentences = [s for s in re.split(r"(?<=[.!?])\s+", prose) if s and not is_suspicious(s)]
+    sentences = [s for s in split_sentences(prose) if s and not is_suspicious(s)]
     summary = " ".join(sentences[:3])[:500]
     ref = _doc_ref(title)
     questions = [f"What does {ref} say about {_about(h)}?" for h in section_headings(prose)]

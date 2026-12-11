@@ -141,3 +141,9 @@ def test_rename_refreshes_suggested_questions(client_a, settings, tmp_path):
 def test_doc_ref(title, ref):
     from apps.documents.summaries import _doc_ref
     assert _doc_ref(title) == ref
+
+
+def test_sentences_not_split_after_titles_or_list_numbers():
+    from apps.documents.summaries import split_sentences
+    text = "Made between Mr. Prakash Rao and Ms. Meera Nair for flat No. 14. 2. Rent is due monthly. Done!"
+    assert split_sentences(text) == ["Made between Mr. Prakash Rao and Ms. Meera Nair for flat No. 14.", "2. Rent is due monthly.", "Done!"]

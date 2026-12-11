@@ -31,7 +31,6 @@ test("sign up → upload → ask with sources → new version → isolation → 
   const docUrl = page.url();
 
   // Ask: the answer must carry at least one source and open the evidence panel.
-  await page.getByRole("button", { name: "Ask about this document" }).click();
   await ask(page, "What is the notice period when an employee resigns?");
   const firstSource = page.getByRole("button", { name: /^Source 1:/ }).first();
   await expect(firstSource).toBeVisible();
@@ -50,7 +49,6 @@ test("sign up → upload → ask with sources → new version → isolation → 
   await page.locator('input[aria-label="Choose a new version"]').setInputFiles(path.join(SAMPLES, "acme-handbook-v2.pdf"));
   await expect(page.getByText("Version 2", { exact: true })).toBeVisible();
   await expect(page.locator("li", { hasText: "Version 2" }).getByText("Used for answers")).toBeVisible({ timeout: 90_000 });
-  await page.getByRole("button", { name: "Ask about this document" }).click();
   await ask(page, "What is the notice period when an employee resigns?");
   await page.getByRole("button", { name: /^Source 1:/ }).last().click();
   await expect(page.getByRole("complementary", { name: "Source 1" })).toContainText("90 days");

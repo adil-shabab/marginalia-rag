@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AlertTriangle, ArrowUpRight, Check, FileUp, Loader2, MessageSquare, Pencil, RotateCw, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Check, FileUp, Loader2, MessageSquareText, Pencil, RotateCw, ShieldAlert, Trash2 } from "lucide-react";
+import { Composer } from "@/components/Composer";
+import { useConversations } from "@/lib/queries";
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Confirm } from "@/components/Confirm";
@@ -91,6 +93,22 @@ export default function DocumentPage() {
   });
 
   useTitle(q.data?.title);
+  const convs = useConversations();
+  const [moreQs, setMoreQs] = useState(false);
+  const [starting, setStarting] = useState(false);
+
+  /** Ask straight from the document page: a chat limited to this document, question already sent. */
+  async function ask(question: string) {
+    setStarting(true);
+    try {
+      const conv = await api.createConversation([id]);
+      qc.invalidateQueries({ queryKey: ["conversations"] });
+      nav(`/c/${conv.id}`, { state: { ask: question } });
+    } catch (e) {
+      toast("error", (e as ApiError).message);
+      setStarting(false);
+    }
+  }
   const del = useMutation({
     mutationFn: () => (confirm?.kind === "version" ? api.deleteVersion(id, confirm.v.id) : api.deleteDocument(id)),
     onSuccess: () => {
@@ -156,17 +174,18 @@ export default function DocumentPage() {
           {cur?.page_count ? ` · ${cur.page_count} ${cur.page_count === 1 ? "page" : "pages"}` : ""}
           {latest ? ` · ${bytes(latest.size_bytes)} · updated ${ago(doc.updated_at)}` : ""}
         </p>
-        <div className="flex flex-wrap gap-2 pt-2">
-          <Button
-            disabled={!cur}
-            onClick={() => nav(`/?doc=${doc.id}`)}
-            icon={<MessageSquare className="h-4 w-4" />}
-          >
-            Ask about this document
-          </Button>
-          <Button variant="secondary" onClick={() => openFile()} icon={<ArrowUpRight className="h-4 w-4" />}>
-            Open file
-          </Button>
+        <div className="pt-3">
+          <Composer
+            onSend={ask}
+            disabled={!cur || starting}
+            placeholder={cur ? `Ask about “${doc.title}”…` : "You can ask once this file has been read…"}
+          />
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
+            <button onClick={() => openFile()} className="inline-flex items-center gap-1 font-bold text-cobalt hover:underline">
+              <ArrowUpRight className="h-4 w-4" /> Open the file
+            </button>
+            <span className="text-slate">Answers use only this document.</span>
+          </div>
         </div>
       </div>
 
@@ -216,20 +235,47 @@ export default function DocumentPage() {
             <div className="mt-5">
               <p className="mb-2 text-sm font-bold text-slate">Questions you could ask</p>
               <div className="flex flex-wrap gap-2">
-                {doc.suggested_questions.map((s) => (
+                {(moreQs ? doc.suggested_questions : doc.suggested_questions.slice(0, 3)).map((s) => (
                   <button
                     key={s}
-                    onClick={() => nav(`/?doc=${doc.id}&q=${encodeURIComponent(s)}`)}
+                    disabled={starting}
+                    onClick={() => ask(s)}
                     className="rounded-full border border-rule bg-sheet px-3 py-1.5 text-left text-[14px] hover:border-cobalt hover:text-cobalt"
                   >
                     {s}
                   </button>
                 ))}
+                {doc.suggested_questions.length > 3 && (
+                  <button onClick={() => setMoreQs((x) => !x)} className="px-2 py-1.5 text-[14px] font-bold text-slate hover:text-ink">
+                    {moreQs ? "Fewer" : `${doc.suggested_questions.length - 3} more`}
+                  </button>
+                )}
               </div>
             </div>
           )}
         </section>
       )}
+
+      {(() => {
+        const mine = (convs.data ?? []).filter((c) => c.document_ids.includes(doc.id)).slice(0, 5);
+        if (!mine.length) return null;
+        return (
+          <section aria-labelledby="past-chats">
+            <h2 id="past-chats" className="mb-2 text-xl font-bold">Your chats about this document</h2>
+            <ul className="divide-y divide-rule rounded-panel border border-rule">
+              {mine.map((c) => (
+                <li key={c.id}>
+                  <Link to={`/c/${c.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-paper">
+                    <MessageSquareText className="h-4 w-4 shrink-0 text-slate" />
+                    <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                    <span className="shrink-0 text-[13px] text-slate">{ago(c.updated_at)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
 
       <section aria-labelledby="versions">
         <div className="mb-3 flex items-center justify-between">
@@ -261,7 +307,9 @@ export default function DocumentPage() {
           />
         </div>
         <p className="mb-3 text-sm text-slate">
-          Uploading a new version replaces the old one for answers as soon as it’s read. Older versions are kept here for reference only.
+          {doc.versions.length === 1
+            ? "Got an updated copy? Upload it here – answers switch to it as soon as it’s read."
+            : "Answers always use the newest version that has been read. Older versions are kept here for reference only."}
         </p>
         <ol className="relative space-y-0 border-l-2 border-rule pl-5">
           {doc.versions.map((v) => (

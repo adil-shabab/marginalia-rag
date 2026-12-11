@@ -50,9 +50,10 @@ test("empty account: one click on sample documents leads to a sourced answer", a
   await page.fill("#password", "samples-e2e-4471");
   await page.click("button[type=submit]");
   await page.getByRole("button", { name: "Add samples" }).click();
-  await expect(page.getByText("4 documents are ready.")).toBeVisible({ timeout: 90_000 });
+  // Files may finish in one batch ("4 documents are ready.") or across two list refreshes.
+  await expect(page.getByText(/documents? (are|is) ready|” is ready/).first()).toBeVisible({ timeout: 90_000 });
   const card = page.locator("#try-asking + ul button").first();
-  await expect(card).toBeVisible();
+  await expect(card).toBeVisible({ timeout: 30_000 });
   await card.click();
   await expect(page.locator("article").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("article .marker, article mark").first()).toBeVisible();

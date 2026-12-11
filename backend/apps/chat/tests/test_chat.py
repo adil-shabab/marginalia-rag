@@ -136,3 +136,22 @@ def test_followup_uses_history(client_a, monkeypatch):
     ask(client_a, conv, "How many days of annual leave do employees get?")
     ask(client_a, conv, "And sick leave?")
     assert calls[1]["history"][0][0].startswith("How many days")
+
+
+def _hit(sim, all_terms=False, keyword=False):
+    from apps.chat.retrieval import Hit
+    return Hit(chunk=None, similarity=sim, keyword=keyword, score=0, all_terms=all_terms)
+
+
+def test_gate_accepts_short_question_when_passage_has_every_key_word(settings):
+    from apps.chat.retrieval import relevant
+    settings.RETRIEVAL_MIN_SCORE = 0.58
+    assert relevant([_hit(0.54, all_terms=True)])            # "Are pets allowed?" -> "Pets are allowed with consent"
+    assert not relevant([_hit(0.54)])                        # same score, words not there -> refuse
+    assert not relevant([_hit(0.49, all_terms=True)])        # the bonus is small: weak matches still refused
+
+
+def test_key_terms_drop_question_words_keep_codes():
+    from apps.chat.retrieval import _key_terms
+    assert _key_terms("What is E4?") == ["E4"]
+    assert _key_terms("Are pets allowed in the flat?") == ["pets", "allowed", "flat"]

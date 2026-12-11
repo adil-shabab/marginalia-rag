@@ -15,6 +15,13 @@ from apps.documents.models import Chunk
 
 CANDIDATES = 24
 RRF_K = 60
+# A passage containing *every* key word of the question may clear a slightly lower similarity bar.
+# Short questions ("Are pets allowed?") embed weakly; the words being there is strong evidence.
+# Measured in docs/calibration.md: off-topic questions never contain all their key words.
+ALL_TERMS_BONUS = 0.08
+_STOP = set("""a an and are as at be been but by can could did do does for from had has have how i if in into is it its
+me my no not of on or our shall should so than that the their them then there these they this to was we were what when
+where which who whom why will with would you your about tell give much many any""".split())
 _WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9'\-]{1,}")
 
 
@@ -24,6 +31,7 @@ class Hit:
     similarity: float
     keyword: bool
     score: float
+    all_terms: bool = False
 
 
 def _base(user, document_ids=None):
@@ -41,6 +49,21 @@ def _keyword_query(text):
     for t in terms[:16]:
         part = SearchQuery(t, config="english")
         q = part if q is None else q | part
+    return q
+
+
+def _key_terms(text):
+    return [t for t in _WORD.findall(text) if t.lower() not in _STOP and (len(t) > 2 or any(ch.isdigit() for ch in t))][:8]
+
+
+def _all_terms_query(text):
+    terms = _key_terms(text)
+    if not terms:
+        return None
+    q = None
+    for t in terms:
+        part = SearchQuery(t, config="english")
+        q = part if q is None else q & part
     return q
 
 
@@ -72,16 +95,24 @@ def search(user, question, document_ids=None, k=None):
             dist=CosineDistance("embedding", qvec)
         ):
             sims[c.pk] = 1 - c.dist
-    return [Hit(chunks[pk], sims.get(pk, 0.0), pk in kw_ids, fused[pk]) for pk in ordered]
+    every = set()
+    aq = _all_terms_query(question)
+    if aq is not None and ordered:
+        every = set(base.filter(pk__in=ordered, search_vector=aq).values_list("pk", flat=True))
+    return [Hit(chunks[pk], sims.get(pk, 0.0), pk in kw_ids, fused[pk], pk in every) for pk in ordered]
+
+
+def effective(h):
+    return h.similarity + (ALL_TERMS_BONUS if h.all_terms else 0.0)
 
 
 def relevant(hits):
     """Relevance gate. A wrong answer is worse than no answer: if nothing is close enough, refuse."""
     if not hits:
         return []
-    best = max(h.similarity for h in hits)
+    best = max(effective(h) for h in hits)
     if best < settings.RETRIEVAL_MIN_SCORE:
         return []
     # Drop the long tail that is much weaker than the best match.
     floor = max(settings.RETRIEVAL_MIN_SCORE - 0.05, best - 0.15)
-    return [h for h in hits if h.similarity >= floor or (h.keyword and h.similarity >= floor - 0.05)]
+    return [h for h in hits if effective(h) >= floor or (h.keyword and h.similarity >= floor - 0.05)]
