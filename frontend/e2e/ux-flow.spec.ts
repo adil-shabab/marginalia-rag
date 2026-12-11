@@ -43,3 +43,17 @@ test("first-run journey: clean names, try-asking, best match, follow-ups, manage
   await page.keyboard.press("?");
   await expect(page.getByRole("heading", { name: "Keyboard shortcuts" })).toBeVisible();
 });
+
+test("empty account: one click on sample documents leads to a sourced answer", async ({ page }) => {
+  await page.goto("/signup");
+  await page.fill("#email", `samples-${Date.now()}@test.dev`);
+  await page.fill("#password", "samples-e2e-4471");
+  await page.click("button[type=submit]");
+  await page.getByRole("button", { name: "Add samples" }).click();
+  await expect(page.getByText("4 documents are ready.")).toBeVisible({ timeout: 90_000 });
+  const card = page.locator("#try-asking + ul button").first();
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page.locator("article").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("article .marker, article mark").first()).toBeVisible();
+});

@@ -6,6 +6,7 @@ import { Composer } from "@/components/Composer";
 import { Dropzone } from "@/components/Dropzone";
 import { ScopePicker } from "@/components/ScopePicker";
 import { TryAsking } from "@/components/TryAsking";
+import { TrySamples } from "@/components/TrySamples";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useUploads } from "@/lib/uploads";
@@ -66,6 +67,9 @@ export default function NewChat() {
       {noDocs ? (
         <div className="mt-8">
           <Dropzone large />
+          <div className="mt-3">
+            <TrySamples />
+          </div>
           <ol className="mt-8 grid gap-4 sm:grid-cols-3">
             {[
               ["Add documents", "Contracts, policies, manuals, reports. Tables are read too."],

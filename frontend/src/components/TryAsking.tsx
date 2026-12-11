@@ -8,7 +8,7 @@ export function TryAsking({ docs, onAsk }: { docs: Doc[]; onAsk: (question: stri
   const recent = docs.slice(0, 3);
   const details = useQueries({ queries: recent.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api.document(d.id), staleTime: 60_000 })) });
   // Specific questions first, one per document before seconds, generic fallbacks only to fill gaps.
-  const generic = /^what (is this document about|are the (most important|key) points)\?$/i;
+  const generic = /^what (is .+ about|are the (most important|key) points.*)\?$/i;
   const per = details.map((q) => (q.data ? q.data.suggested_questions.map((question) => ({ question, doc: q.data! })) : []));
   const ranked = [0, 1, 2].flatMap((i) => per.map((xs) => xs.filter((x) => !generic.test(x.question))[i]).filter(Boolean));
   const fill = per.flat().filter((x) => generic.test(x.question));

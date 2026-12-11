@@ -7,6 +7,7 @@ import { Confirm } from "@/components/Confirm";
 import { Dropzone, UploadList } from "@/components/Dropzone";
 import { RenameDialog } from "@/components/RenameDialog";
 import { RowMenu } from "@/components/RowMenu";
+import { TrySamples } from "@/components/TrySamples";
 import { docState, StatusDot } from "@/components/StatusBadge";
 import { Skeleton } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -85,6 +86,7 @@ export default function Library() {
       </div>
 
       <Dropzone large={empty} autoOpen={params.get("upload") === "1" && !empty} />
+      {empty && <TrySamples />}
       <UploadList />
 
       {docs.isLoading && (
