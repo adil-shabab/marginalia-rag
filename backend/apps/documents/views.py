@@ -1,0 +1,56 @@
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.decorators import action
+from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.response import Response
+from rest_framework.viewsets import ModelViewSet
+
+from apps.core.throttles import UploadThrottle
+
+from . import services, storage
+from .models import Document
+from .serializers import DocumentDetailSerializer, DocumentSerializer, VersionSerializer
+
+
+class DocumentViewSet(ModelViewSet):
+    parser_classes = [MultiPartParser, JSONParser]
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_queryset(self):
+        # Ownership enforced here: other users' documents simply don't exist (404).
+        return Document.objects.filter(owner=self.request.user).prefetch_related("versions")
+
+    def get_serializer_class(self):
+        return DocumentDetailSerializer if self.action == "retrieve" else DocumentSerializer
+
+    def get_throttles(self):
+        if self.action in ("create", "versions"):
+            return [*super().get_throttles(), UploadThrottle()]
+        return super().get_throttles()
+
+    def create(self, request, *args, **kwargs):
+        doc = services.create_document(request.user, request.FILES.get("file"), request.data.get("title"))
+        doc = self.get_queryset().get(pk=doc.pk)
+        return Response(DocumentDetailSerializer(doc).data, status=status.HTTP_201_CREATED)
+
+    def perform_destroy(self, instance):
+        services.delete_document(instance)
+
+    @action(detail=True, methods=["post"])
+    def versions(self, request, pk=None):
+        doc = self.get_object()
+        v = services.add_version(doc, request.FILES.get("file"))
+        return Response(VersionSerializer(v).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"])
+    def file(self, request, pk=None):
+        doc = self.get_object()
+        vid = request.query_params.get("version")
+        v = get_object_or_404(doc.versions, pk=vid) if vid else (doc.current_version or doc.versions.first())
+        if v is None:
+            return Response(status=404)
+        resp = FileResponse(open(storage.absolute(v.file_path), "rb"), content_type=v.mime_type)
+        resp["Content-Disposition"] = f'inline; filename="{v.original_name}"'
+        resp["Cache-Control"] = "private, no-store"
+        return resp
