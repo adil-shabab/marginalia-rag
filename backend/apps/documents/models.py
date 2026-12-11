@@ -61,3 +61,35 @@ class DocumentVersion(models.Model):
                 fields=["document"], condition=models.Q(is_current=True), name="one_current_version_per_doc"
             ),
         ]
+
+
+from django.contrib.postgres.indexes import GinIndex  # noqa: E402
+from django.contrib.postgres.search import SearchVector, SearchVectorField  # noqa: E402
+from pgvector.django import HnswIndex, VectorField  # noqa: E402
+
+
+class Chunk(models.Model):
+    """A retrievable passage. Owner + version are denormalised so search can filter in one SQL query."""
+
+    version = models.ForeignKey(DocumentVersion, on_delete=models.CASCADE, related_name="chunks")
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="chunks")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    index = models.PositiveIntegerField()
+    kind = models.CharField(max_length=10, default="text")
+    text = models.TextField()
+    page_start = models.PositiveIntegerField(null=True)
+    page_end = models.PositiveIntegerField(null=True)
+    embedding = VectorField(dimensions=settings.EMBEDDING_DIM)
+    search_vector = models.GeneratedField(
+        expression=SearchVector("text", config="english"), output_field=SearchVectorField(), db_persist=True
+    )
+
+    class Meta:
+        ordering = ["index"]
+        constraints = [models.UniqueConstraint(fields=["version", "index"], name="uniq_chunk_index")]
+        indexes = [
+            models.Index(fields=["owner", "version"]),
+            GinIndex(fields=["search_vector"], name="chunk_fts"),
+            HnswIndex(name="chunk_embedding_hnsw", fields=["embedding"], m=16, ef_construction=64,
+                      opclasses=["vector_cosine_ops"]),
+        ]

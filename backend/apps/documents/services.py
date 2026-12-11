@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 from django.db import transaction
@@ -8,10 +9,26 @@ from .models import Document, DocumentVersion
 from .validation import validate_upload
 
 
+log = logging.getLogger(__name__)
+
+
 def enqueue_ingest(version_id):
+    """Queue ingestion after commit. If the broker is down the upload still succeeds;
+    the version stays 'queued' and can be retried via the reprocess endpoint."""
     from .tasks import ingest_version
 
-    transaction.on_commit(lambda: ingest_version.delay(str(version_id)))
+    def _send():
+        try:
+            ingest_version.delay(str(version_id))
+        except Exception:
+            log.exception("could not enqueue ingest for version=%s", version_id)
+
+    transaction.on_commit(_send)
+
+
+def reprocess(version):
+    DocumentVersion.objects.filter(pk=version.pk).update(status=DocumentVersion.Status.QUEUED, error="")
+    enqueue_ingest(version.pk)
 
 
 @transaction.atomic
@@ -41,6 +58,24 @@ def add_version(doc, uploaded):
     doc.save(update_fields=["updated_at"])
     enqueue_ingest(v.id)
     return v
+
+
+def promote_version(version_id):
+    """Make a READY version current – but only if it is newer than the current one.
+
+    Runs in one transaction with the document row locked, so retrieval never sees two
+    current versions (also guaranteed by a partial unique constraint).
+    """
+    with transaction.atomic():
+        v = DocumentVersion.objects.select_related("document").get(pk=version_id)
+        Document.objects.select_for_update().get(pk=v.document_id)
+        cur = DocumentVersion.objects.filter(document_id=v.document_id, is_current=True).first()
+        if cur and cur.version_no >= v.version_no:
+            return False
+        if cur:
+            DocumentVersion.objects.filter(pk=cur.pk).update(is_current=False)
+        DocumentVersion.objects.filter(pk=v.pk).update(is_current=True)
+        return True
 
 
 def delete_document(doc):

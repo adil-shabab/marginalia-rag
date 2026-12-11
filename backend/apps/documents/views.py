@@ -43,6 +43,16 @@ class DocumentViewSet(ModelViewSet):
         v = services.add_version(doc, request.FILES.get("file"))
         return Response(VersionSerializer(v).data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=["post"])
+    def reprocess(self, request, pk=None):
+        """Retry a failed (or stuck) latest version."""
+        doc = self.get_object()
+        v = doc.versions.first()
+        if v is None or v.status == "ready":
+            return Response({"error": {"code": "nothing_to_do", "message": "This document is already ready."}}, status=409)
+        services.reprocess(v)
+        return Response(VersionSerializer(doc.versions.first()).data, status=202)
+
     @action(detail=True, methods=["get"])
     def file(self, request, pk=None):
         doc = self.get_object()

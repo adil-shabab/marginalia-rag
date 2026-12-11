@@ -22,6 +22,7 @@ TESTING = env_bool("TESTING", False)
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
+    "django.contrib.postgres",
     "rest_framework",
     "apps.core",
     "apps.accounts",
