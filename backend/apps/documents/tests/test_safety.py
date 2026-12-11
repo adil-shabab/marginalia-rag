@@ -77,7 +77,7 @@ def test_summary_and_questions_extractive(client_a, settings, tmp_path):
     doc = client_a.post("/api/documents", {"file": f}, format="multipart").json()
     detail = client_a.get(f"/api/documents/{doc['id']}").json()
     assert "Acme Corp" in detail["summary"]
-    assert any("annual leave" in q for q in detail["suggested_questions"])
+    assert any("annual leave" in q.lower() for q in detail["suggested_questions"])
 
 
 @pytest.mark.django_db(transaction=True)
@@ -90,3 +90,13 @@ def test_summary_uses_claude_when_configured(client_a, settings, tmp_path, monke
     doc = client_a.post("/api/documents", {"file": f}, format="multipart").json()
     detail = client_a.get(f"/api/documents/{doc['id']}").json()
     assert detail["summary"] == "An HR handbook." and detail["suggested_questions"] == ["Q1?", "Q2?"]
+
+
+def test_section_headings_from_flowing_text():
+    from apps.documents.summaries import section_headings
+    lease = ("Agreement No. RL-2026 · Bengaluru. 1. Term The lease begins on 1 March 2026. 2. Rent and Deposit "
+             "Monthly rent is INR 32,000. 4. Termination Either party may terminate. 5. Use of Premises The Premises "
+             "shall be residential. Section 2.5. Follow the steps.")
+    assert section_headings(lease) == ["Term", "Rent and Deposit", "Termination", "Use of Premises"]
+    manual = "Chapter 8: Filter replacement Replace the HEPA filter. Chapter 9: Troubleshooting | Problem |"
+    assert section_headings(manual) == ["Filter replacement", "Troubleshooting"]

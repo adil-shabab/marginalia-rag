@@ -32,3 +32,13 @@ Each phase ends with tests passing and a git commit.
 | F8 | **Citations UX** – source chips → side panel with page + highlighted snippet, “not found” state, confidence hint | every answer is traceable |
 | F9 | **Polish & a11y** – skeletons, keyboard shortcuts (⌘K new chat, / focus), onboarding tips, focus rings, reduced motion | smooth UX |
 | F10 | **One-command run & E2E** – gateway serves built SPA, Playwright smoke test (signup → upload → ask → cite → delete), README, AI notes | `docker compose up --build` → full flow passes |
+
+## UX round 2 (after a walkthrough as a new user)
+
+| Phase | Goal | What changes |
+|---|---|---|
+| U1 | **Start faster** | Clean document names from file names, numbered duplicates, "Try asking" question cards on the home screen, drop files anywhere in the app |
+| U2 | **Chat that helps you continue** | Attach files from the question box, copy answer, ask again, follow-up suggestions, jump to latest, better mobile question box |
+| U3 | **Answers that are easy to scan** | Passages mode: best match first and the rest folded, duplicate passages merged; "not found" suggests what to try next |
+| U4 | **Manage documents without opening them** | Row actions (ask, rename, delete), sort and status filters, "ready – ask now" notification when a document finishes reading |
+| U5 | **Help, mobile, finish** | Keyboard shortcuts help (?), mobile pass, E2E updated, README updated |

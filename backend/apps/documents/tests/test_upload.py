@@ -17,7 +17,7 @@ def test_upload_list_detail(client_a):
     r = client_a.post("/api/documents", {"file": txt()}, format="multipart")
     assert r.status_code == 201, r.json()
     doc = r.json()
-    assert doc["title"] == "policy"
+    assert doc["title"] == "Policy"
     assert doc["versions"][0]["version_no"] == 1
     assert len(client_a.get("/api/documents").json()) == 1
     assert client_a.get(f"/api/documents/{doc['id']}").status_code == 200
@@ -61,3 +61,28 @@ def test_rename(client_a):
     doc = client_a.post("/api/documents", {"file": txt()}, format="multipart").json()
     r = client_a.patch(f"/api/documents/{doc['id']}", {"title": "HR Leave Policy"}, format="json")
     assert r.json()["title"] == "HR Leave Policy"
+
+
+from apps.documents.services import clean_title  # noqa: E402
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("ViralLens_Take-Home__Chat_With_Your_Documents.pdf", "ViralLens Take-Home Chat With Your Documents"),
+    ("acme-handbook-v1.pdf", "Acme handbook v1"),
+    ("Q3 report final.docx", "Q3 report final"),
+    ("___.txt", "Untitled document"),
+    ("01-lease-agreement.pdf", "Lease agreement"),
+    ("2024 annual report.pdf", "2024 annual report"),
+])
+def test_clean_title(name, expected):
+    assert clean_title(name) == expected
+
+
+@pytest.mark.django_db
+def test_same_name_uploads_are_numbered(client_a):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    titles = []
+    for i in range(3):
+        f = SimpleUploadedFile("notes.txt", f"Meeting notes number {i}, with enough text to be valid.".encode(), content_type="text/plain")
+        titles.append(client_a.post("/api/documents", {"file": f}, format="multipart").json()["title"])
+    assert titles == ["Notes", "Notes (2)", "Notes (3)"]

@@ -53,22 +53,68 @@ def summarize(title, chunks):
     return out.summary.strip(), [q.strip() for q in out.questions if q.strip()][:5]
 
 
+_STOP = {"The", "A", "An", "This", "These", "Any", "Either", "Each", "All", "If", "When", "Do", "Section", "Page", "Chapter", "Replace", "Use"}
+_CONNECT = {"and", "of", "&", "for", "to", "in", "on"}
+_HEADING = re.compile(r"(?:(?<![\d.])\b\d{1,2}\.|Chapter \d{1,2}:)\s+(?=(.{3,80}))")
+
+
+def section_headings(text: str) -> list[str]:
+    """Find headings like '2. Rent and Deposit' or 'Chapter 9: Troubleshooting' in flowing text.
+
+    Page text arrives without line breaks, so a heading is the run of Capitalised words (plus small
+    connectors) after the number – minus the last one when it is clearly the start of a sentence.
+    """
+    found = []
+    for m in _HEADING.finditer(text):
+        words = m.group(1).split()
+        run = []
+        for i, w in enumerate(words):
+            clean = w.strip(":")
+            if not re.fullmatch(r"[A-Za-z&][A-Za-z&'-]*", clean):
+                break
+            if run and clean in _STOP:
+                break
+            if clean[:1].isupper() or (run and clean in _CONNECT):
+                run.append(clean)
+                if w.endswith(":"):
+                    break
+                continue
+            # Sentence-case heading ("Filter replacement Replace the…"): the lowercase word ends it.
+            if 0 < len(run) <= 2 and i + 1 < len(words) and words[i + 1][:1].isupper():
+                run.append(clean)
+                break
+            # A lowercase word: the last capitalised word started this sentence, not the heading.
+            if len(run) > 1 and i == len(run):
+                run.pop()
+            break
+        while run and run[-1] in _CONNECT:
+            run.pop()
+        heading = " ".join(run)
+        if run and len(run) <= 5 and heading not in found and not heading.isupper():
+            found.append(heading)
+    return found
+
+
+def _about(h: str) -> str:
+    return " ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in h.split())
+
+
 def extractive_summary(title, chunks):
-    """No-LLM fallback: first sentences of prose + questions built from table row labels."""
+    """No-LLM fallback: first sentences of prose + questions built from section headings and table rows."""
     from .safety import is_suspicious
 
     prose = " ".join(c for c in chunks if not c.startswith("|"))
     # Never repeat injected instructions back to the user as if they were a summary.
     sentences = [s for s in re.split(r"(?<=[.!?])\s+", prose) if s and not is_suspicious(s)]
     summary = " ".join(sentences[:3])[:500]
-    labels = []
+    questions = [f"What does it say about {_about(h)}?" for h in section_headings(prose)]
     for c in chunks:
         if c.startswith("|"):
             for line in c.splitlines()[2:]:
                 cell = line.strip("| ").split(" | ")[0].strip()
-                if cell and cell not in labels and len(cell) < 60:
-                    labels.append(cell)
-    questions = [f"What does the document say about {label.lower()}?" for label in labels[:4]]
+                q = f"What does it say about {_about(cell)}?"
+                if cell and len(cell) < 40 and not re.search(r"\d", cell) and q not in questions:
+                    questions.append(q)
     if not questions:
-        questions = [f"What is {title} about?", "What are the key points?"]
-    return summary, questions
+        questions = ["What is this document about?", "What are the most important points?"]
+    return summary, questions[:5]

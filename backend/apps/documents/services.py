@@ -1,3 +1,4 @@
+import re
 import logging
 from pathlib import Path
 
@@ -31,11 +32,33 @@ def reprocess(version):
     enqueue_ingest(version.pk)
 
 
+def clean_title(filename: str) -> str:
+    """'ViralLens_Take-Home__Chat.pdf' -> 'ViralLens Take-Home Chat'; 'acme-handbook-v1.pdf' -> 'Acme handbook v1'."""
+    stem = Path(filename).stem.replace("_", " ")
+    # "01-lease-agreement" – a sort prefix, not part of the name. Years like "2024 report" are kept.
+    stem = re.sub(r"^\d{1,2}[\s.-]+(?=[A-Za-z])", "", stem)
+    if " " not in stem.strip():
+        stem = stem.replace("-", " ").replace(".", " ")
+    stem = re.sub(r"\s+", " ", stem).strip() or "Untitled document"
+    return stem[0].upper() + stem[1:]
+
+
+def unique_title(user, title: str) -> str:
+    """Two documents with the same name are impossible to tell apart in a list – number the newcomer."""
+    taken = set(Document.objects.filter(owner=user, title__startswith=title).values_list("title", flat=True))
+    if title not in taken:
+        return title
+    n = 2
+    while f"{title} ({n})" in taken:
+        n += 1
+    return f"{title} ({n})"
+
+
 @transaction.atomic
 def create_document(user, uploaded, title=None):
     ext, mime = validate_upload(uploaded)
     rel, sha, size = storage.save_upload(user.id, uploaded, ext)
-    doc = Document.objects.create(owner=user, title=(title or Path(uploaded.name).stem)[:255])
+    doc = Document.objects.create(owner=user, title=unique_title(user, (title or clean_title(uploaded.name))[:240]))
     v = DocumentVersion.objects.create(
         document=doc, owner=user, version_no=1, file_path=rel, original_name=uploaded.name[:255],
         mime_type=mime, size_bytes=size, sha256=sha,

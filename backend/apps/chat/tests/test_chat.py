@@ -50,7 +50,7 @@ def test_answer_with_citations(client_a, monkeypatch):
     assert m["status"] == "answered"
     assert m["content"].endswith("[1].")
     c = m["citations"][0]
-    assert c["n"] == 1 and c["document_title"] == "acme-handbook-v1" and c["page_start"]
+    assert c["n"] == 1 and c["document_title"] == "Acme handbook v1" and c["page_start"]
     # Sources given to the model are wrapped as untrusted <source> blocks and contain the table row.
     assert '<source id="1"' in calls[0]["sources"]
     assert "Annual leave" in calls[0]["sources"]
@@ -90,7 +90,7 @@ def test_extractive_mode_without_api_key(client_a):
     m = ask(client_a, new_conv(client_a), "What is the notice period when an employee resigns?")
     assert m["status"] == "extractive"
     assert m["citations"] and "[1]" in m["content"]
-    assert "**acme-handbook-v1**, page" in m["content"]
+    assert "**Acme handbook v1**, page" in m["content"]
 
 
 def test_isolation_in_retrieval(client_a, client_b, monkeypatch):
