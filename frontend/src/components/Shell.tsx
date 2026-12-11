@@ -142,6 +142,12 @@ export default function Shell({ children }: { children: ReactNode }) {
         nav("/");
       }
       if (e.key === "Escape") setOpen(false);
+      // "/" jumps to the question box, unless the user is already typing somewhere.
+      const t = e.target as HTMLElement;
+      if (e.key === "/" && !["INPUT", "TEXTAREA"].includes(t.tagName) && !t.isContentEditable) {
+        const box = document.getElementById("composer");
+        if (box) { e.preventDefault(); box.focus(); }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -149,6 +155,9 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-dvh overflow-hidden">
+      <a href="#main" className="sr-only z-50 rounded-field bg-cobalt px-3 py-2 font-bold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
+        Skip to content
+      </a>
       <aside className="hidden w-[272px] shrink-0 border-r border-rule bg-paper lg:block">
         <Sidebar onNavigate={() => {}} />
       </aside>
@@ -172,7 +181,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </button>
           <Logo />
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">{children}</main>
       </div>
     </div>
   );

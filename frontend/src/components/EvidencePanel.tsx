@@ -8,6 +8,11 @@ import { highlightProse, highlightRows, parseTable } from "@/lib/highlight";
 import { useToast } from "@/lib/toast";
 import type { Citation } from "@/lib/types";
 
+export function pageLabel(c: Pick<Citation, "page_start" | "page_end">) {
+  if (!c.page_start) return "";
+  return c.page_end && c.page_end !== c.page_start ? `Pages ${c.page_start}–${c.page_end}, ` : `Page ${c.page_start}, `;
+}
+
 /** Shows the exact passage behind an answer, with the supporting part drawn over in highlighter. */
 export function EvidencePanel({ citation, claim, onClose }: { citation: Citation; claim: string; onClose: () => void }) {
   const toast = useToast();
@@ -20,7 +25,6 @@ export function EvidencePanel({ citation, claim, onClose }: { citation: Citation
   }, [onClose]);
 
   const table = citation.kind === "table" ? parseTable(citation.snippet) : null;
-  const where = pages(citation.page_start, citation.page_end);
 
   async function openPage() {
     try {
@@ -42,7 +46,7 @@ export function EvidencePanel({ citation, claim, onClose }: { citation: Citation
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold">{citation.document_title}</p>
           <p className="text-[13px] text-slate">
-            {where ? `${where.replace("p. ", "Page ").replace("pp. ", "Pages ")}, ` : ""}version {citation.version_no}
+            {pageLabel(citation)}version {citation.version_no}
             {citation.kind === "table" ? ", from a table" : ""}
           </p>
         </div>

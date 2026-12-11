@@ -11,6 +11,8 @@ import Library from "@/pages/Library";
 import DocumentPage from "@/pages/DocumentPage";
 import NewChat from "@/pages/NewChat";
 import ChatPage from "@/pages/ChatPage";
+import Account from "@/pages/Account";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 const qc = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: (n, e: any) => n < 2 && !(e?.status >= 400 && e?.status < 500) } },
@@ -39,12 +41,9 @@ export function FullPageSpinner() {
   );
 }
 
-function Placeholder({ name }: { name: string }) {
-  return <div className="p-10 text-slate">{name}</div>;
-}
-
 export default function App() {
   return (
+    <ErrorBoundary>
     <QueryClientProvider client={qc}>
       <ToastProvider>
       <AuthProvider>
@@ -63,7 +62,7 @@ export default function App() {
                       <Route path="/c/:id" element={<ChatPage key={location.pathname} />} />
                       <Route path="/documents" element={<Library />} />
                       <Route path="/documents/:id" element={<DocumentPage />} />
-                      <Route path="/account" element={<Placeholder name="account" />} />
+                      <Route path="/account" element={<Account />} />
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                   </Shell>
@@ -76,5 +75,6 @@ export default function App() {
       </AuthProvider>
       </ToastProvider>
     </QueryClientProvider>
+    </ErrorBoundary>
   );
 }

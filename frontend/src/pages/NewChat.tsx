@@ -9,8 +9,10 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useDocuments } from "@/lib/queries";
 import { useToast } from "@/lib/toast";
+import { useTitle } from "@/lib/useTitle";
 
 export default function NewChat() {
+  useTitle("New chat");
   const [params] = useSearchParams();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -56,7 +58,21 @@ export default function NewChat() {
       {noDocs ? (
         <div className="mt-8">
           <Dropzone large />
-          <p className="mt-3 text-sm text-slate">Start by adding a document. You can ask questions as soon as it’s read.</p>
+          <ol className="mt-8 grid gap-4 sm:grid-cols-3">
+            {[
+              ["Add documents", "Contracts, policies, manuals, reports. Tables are read too."],
+              ["Ask in plain words", "“How much notice do I need to give?”"],
+              ["Check the source", "Every answer links to the passage and page it came from."],
+            ].map(([t, d], i) => (
+              <li key={t} className="flex gap-3">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-rule font-display text-[14px] font-bold">{i + 1}</span>
+                <span>
+                  <span className="block font-bold">{t}</span>
+                  <span className="block text-[14px] text-slate">{d}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
         </div>
       ) : (
         <>

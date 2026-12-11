@@ -6,8 +6,10 @@ import { StatusDot } from "@/components/StatusBadge";
 import { Skeleton } from "@/components/ui";
 import { ago } from "@/lib/format";
 import { useDocuments } from "@/lib/queries";
+import { useTitle } from "@/lib/useTitle";
 
 export default function Library() {
+  useTitle("Documents");
   const docs = useDocuments();
   const [params] = useSearchParams();
   const [q, setQ] = useState("");

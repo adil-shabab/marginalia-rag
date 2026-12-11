@@ -8,6 +8,7 @@ import { Button, Skeleton } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { ago, bytes } from "@/lib/format";
 import { useToast } from "@/lib/toast";
+import { useTitle } from "@/lib/useTitle";
 import type { DocDetail, Version } from "@/lib/types";
 import { ACCEPT, useUploads } from "@/lib/uploads";
 
@@ -89,6 +90,7 @@ export default function DocumentPage() {
     },
   });
 
+  useTitle(q.data?.title);
   const del = useMutation({
     mutationFn: () => (confirm?.kind === "version" ? api.deleteVersion(id, confirm.v.id) : api.deleteDocument(id)),
     onSuccess: () => {

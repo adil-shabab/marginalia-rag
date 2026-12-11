@@ -11,6 +11,7 @@ import { ScopePicker } from "@/components/ScopePicker";
 import { Skeleton } from "@/components/ui";
 import { api, ApiError, ask } from "@/lib/api";
 import { useToast } from "@/lib/toast";
+import { useTitle } from "@/lib/useTitle";
 import type { Citation, Message } from "@/lib/types";
 
 export default function ChatPage() {
@@ -20,6 +21,7 @@ export default function ChatPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const conv = useQuery({ queryKey: ["conversation", id], queryFn: () => api.conversation(id) });
+  useTitle(conv.data?.title);
   const [live, setLive] = useState<Message[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [active, setActive] = useState<{ c: Citation; claim: string; msg: string } | null>(null);

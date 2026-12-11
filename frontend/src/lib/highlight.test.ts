@@ -19,3 +19,12 @@ describe("highlight", () => {
     expect([...highlightRows(t.rows, "Annual leave is 30 days per year [1].")]).toEqual([0]);
   });
 });
+
+import { pageLabel } from "@/components/EvidencePanel";
+describe("pageLabel", () => {
+  it("formats single and ranges", () => {
+    expect(pageLabel({ page_start: 2, page_end: 3 })).toBe("Pages 2–3, ");
+    expect(pageLabel({ page_start: 4, page_end: 4 })).toBe("Page 4, ");
+    expect(pageLabel({ page_start: null, page_end: null })).toBe("");
+  });
+});
