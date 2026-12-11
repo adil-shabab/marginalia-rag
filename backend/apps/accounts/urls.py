@@ -1,0 +1,11 @@
+from django.urls import path
+from rest_framework_simplejwt.views import TokenRefreshView
+
+from . import views
+
+urlpatterns = [
+    path("signup", views.signup),
+    path("login", views.login),
+    path("refresh", TokenRefreshView.as_view()),
+    path("me", views.me),
+]
