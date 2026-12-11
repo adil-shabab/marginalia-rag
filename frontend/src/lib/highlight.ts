@@ -10,7 +10,9 @@ export function words(s: string): Set<string> {
       .replace(/\[\d+\]/g, " ")
       .match(/[a-z0-9][a-z0-9,.'-]*[a-z0-9]|[a-z0-9]/g)
       ?.map((w) => w.replace(/,/g, ""))
-      .filter((w) => !STOP.has(w) && (w.length > 2 || /\d/.test(w))) ?? [],
+      .filter((w) => !STOP.has(w) && (w.length > 2 || /\d/.test(w)))
+      // Light stemming so "specifications" finds "Specification" and "rents" finds "rent".
+      .map((w) => (w.length > 4 && /[^s]s$/.test(w) && !/\d/.test(w) ? w.slice(0, -1) : w)) ?? [],
   );
 }
 
@@ -55,4 +57,17 @@ export function parseTable(md: string): { header: string[]; rows: string[][] } |
   if (lines.length < 2) return null;
   const cells = (l: string) => l.trim().replace(/^\||\|$/g, "").split(" | ").map((c) => c.trim().replace(/\\\|/g, "|"));
   return { header: cells(lines[0]), rows: lines.slice(2).map(cells) };
+}
+
+/** How well a passage answers a question: best sentence (or table row) word overlap. Numbers count triple. */
+export function matchScore(passage: string, question: string, kind: "text" | "table"): number {
+  const target = words(question);
+  const units = kind === "table" ? (parseTable(passage)?.rows.map((r) => r.join(" ")) ?? [passage]) : passage.split(/(?<=[.!?])\s+/);
+  let best = 0;
+  for (const u of units) {
+    let s = 0;
+    words(u).forEach((x) => target.has(x) && (s += /\d/.test(x) ? 3 : 1));
+    best = Math.max(best, s);
+  }
+  return best;
 }

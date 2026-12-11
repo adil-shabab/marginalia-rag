@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Trash2 } from "lucide-react";
 import { FollowUps, MessageActions } from "@/components/MessageActions";
+import { NotFoundHelp } from "@/components/NotFoundHelp";
+import { PassagesAnswer } from "@/components/PassagesAnswer";
 import { useUploads } from "@/lib/uploads";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -151,21 +153,39 @@ export default function ChatPage() {
                     </p>
                   ) : (
                     <>
-                      <Answer
-                        message={m}
-                        active={active?.msg === m.id ? active.c.n : null}
-                        onCite={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
-                      />
+                      {m.status === "extractive" && !m.pending ? (
+                        <PassagesAnswer
+                          citations={m.citations}
+                          question={questionBefore(m) ?? ""}
+                          active={active?.msg === m.id ? active.c.n : null}
+                          onOpen={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
+                        />
+                      ) : (
+                        <Answer
+                          message={m}
+                          active={active?.msg === m.id ? active.c.n : null}
+                          onCite={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
+                        />
+                      )}
                       {!m.pending && (
                         <>
-                          <SourceList
-                            citations={m.citations}
-                            active={active?.msg === m.id ? active.c.n : null}
-                            onOpen={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
-                          />
+                          {m.status !== "extractive" && (
+                            <SourceList
+                              citations={m.citations}
+                              active={active?.msg === m.id ? active.c.n : null}
+                              onOpen={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
+                            />
+                          )}
+                          {m.status === "not_found" && m === lastAnswer && !streaming && (
+                            <NotFoundHelp
+                              scoped={!!conv.data?.document_ids.length}
+                              onSearchAll={async () => { await setScope([]); send(questionBefore(m)!); }}
+                              onRephrase={() => { composer.current?.setValue(questionBefore(m) ?? ""); composer.current?.focus(); }}
+                            />
+                          )}
                           <MessageActions
                             message={m}
-                            onAskAgain={!streaming && questionBefore(m) ? () => send(questionBefore(m)!) : undefined}
+                            onAskAgain={!streaming && questionBefore(m) && m.status !== "not_found" ? () => send(questionBefore(m)!) : undefined}
                           />
                           {m === lastAnswer && !streaming && (m.status === "answered" || m.status === "extractive") && (
                             <FollowUps message={m} asked={asked} onAsk={send} />
