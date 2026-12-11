@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Spinner } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import AuthPage from "@/pages/AuthPage";
 
 const qc = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: (n, e: any) => n < 2 && !(e?.status >= 400 && e?.status < 500) } },
@@ -46,8 +47,8 @@ export default function App() {
       <AuthProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/login" element={<PublicOnly><Placeholder name="login" /></PublicOnly>} />
-            <Route path="/signup" element={<PublicOnly><Placeholder name="signup" /></PublicOnly>} />
+            <Route path="/login" element={<PublicOnly><AuthPage mode="login" /></PublicOnly>} />
+            <Route path="/signup" element={<PublicOnly><AuthPage mode="signup" /></PublicOnly>} />
             <Route path="/*" element={<Protected><Placeholder name="app" /></Protected>} />
           </Routes>
         </BrowserRouter>
