@@ -16,6 +16,7 @@ export function Dropzone({ large, autoOpen }: { large?: boolean; autoOpen?: bool
 
   return (
     <div
+      data-dropzone
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {

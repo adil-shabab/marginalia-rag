@@ -111,9 +111,14 @@ def extractive_summary(title, chunks):
     for c in chunks:
         if c.startswith("|"):
             for line in c.splitlines()[2:]:
-                cell = line.strip("| ").split(" | ")[0].strip()
-                q = f"What does it say about {_about(cell)}?"
-                if cell and len(cell) < 40 and not re.search(r"\d", cell) and q not in questions:
+                cells = [x.strip() for x in line.strip("| ").split(" | ")]
+                cell = cells[0]
+                if not cell or len(cell) >= 40 or re.search(r"\d", cell):
+                    continue
+                # Row labels are often names ("North America", "Helios Retail") – keep their case.
+                numeric = any(re.search(r"\d", x) for x in cells[1:])
+                q = f"What are the figures for {cell}?" if numeric else f"What does it say about {_about(cell)}?"
+                if q not in questions:
                     questions.append(q)
     if not questions:
         questions = ["What is this document about?", "What are the most important points?"]

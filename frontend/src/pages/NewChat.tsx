@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Composer } from "@/components/Composer";
 import { Dropzone } from "@/components/Dropzone";
 import { ScopePicker } from "@/components/ScopePicker";
+import { TryAsking } from "@/components/TryAsking";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useDocuments } from "@/lib/queries";
@@ -23,10 +24,10 @@ export default function NewChat() {
   const [starting, setStarting] = useState(false);
   const autoSent = useRef(false);
 
-  async function start(question: string) {
+  async function start(question: string, onlyDoc?: string) {
     setStarting(true);
     try {
-      const conv = await api.createConversation(scope);
+      const conv = await api.createConversation(onlyDoc ? [onlyDoc] : scope);
       qc.invalidateQueries({ queryKey: ["conversations"] });
       nav(`/c/${conv.id}`, { state: { ask: question } });
     } catch (e) {
@@ -50,7 +51,7 @@ export default function NewChat() {
 
   return (
     <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center px-5 py-10 sm:px-8">
-      <h1 className="text-[34px] font-bold leading-tight sm:text-[40px]">
+      <h1 className="text-[34px] font-bold leading-tight sm:text-[40px]" style={{ textWrap: "balance" }}>
         {firstName ? `${firstName}, what do you want to find out?` : "What do you want to find out?"}
       </h1>
       <p className="mt-2 text-slate">Answers come only from your documents, with the page each one came from.</p>
@@ -82,6 +83,7 @@ export default function NewChat() {
           <div className="mt-3">
             <Composer autoFocus onSend={start} disabled={starting || ready.length === 0} placeholder={ready.length === 0 ? "Waiting for your documents to be read…" : undefined} />
           </div>
+          <TryAsking docs={ready} onAsk={(q, docId) => start(q, docId)} />
           {ready.length > 0 && (
             <div className="mt-8">
               <p className="mb-2 text-sm font-bold text-slate">Recently added</p>
