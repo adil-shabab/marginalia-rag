@@ -1,9 +1,11 @@
-import { Eye, EyeOff } from "lucide-react";
+import clsx from "clsx";
+import { Check, Circle, Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button, Field, Input, Logo } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { passwordChecks, validateAuth } from "@/lib/authValidation";
 
 /** The product, shown rather than described: a question, a cited answer, and the page it came from. */
 function Specimen() {
@@ -45,11 +47,25 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
+  const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>({});
+  const [caps, setCaps] = useState(false);
   const isSignup = mode === "signup";
+  const local = validateAuth(email, password, isSignup);
+  // Server errors win; otherwise show our own once the user has left the field (or tried to submit).
+  const emailError = err?.field("email") || (touched.email ? local.email : undefined);
+  // On sign-up the checklist under the field already says what's missing – don't repeat it as an error line.
+  const passwordInvalid = !!err?.field("password") || (!!touched.password && !!local.password);
+  const passwordError = err?.field("password") || (touched.password && !isSignup ? local.password : undefined);
+  const checks = passwordChecks(password, email);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setErr(null);
+    setTouched({ email: true, password: true });
+    if (local.email || local.password) {
+      document.getElementById(local.email ? "email" : "password")?.focus();
+      return;
+    }
     setBusy(true);
     try {
       if (isSignup) await signup(email, password, name);
@@ -91,24 +107,24 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
                 <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
             )}
-            <Field label="Email" htmlFor="email" error={err?.field("email")}>
+            <Field label="Email" htmlFor="email" error={emailError}>
               <Input
                 id="email"
                 type="email"
                 autoComplete="email"
                 required
                 autoFocus
-                invalid={!!err?.field("email")}
+                invalid={!!emailError}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); setErr(null); }}
+                onBlur={() => email && setTouched((t) => ({ ...t, email: true }))}
                 placeholder="you@company.com"
               />
             </Field>
             <Field
               label="Password"
               htmlFor="password"
-              error={err?.field("password")}
-              hint={isSignup ? "At least 8 characters. Avoid common passwords." : undefined}
+              error={passwordError}
             >
               <div className="relative">
                 <Input
@@ -116,9 +132,11 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
                   type={show ? "text" : "password"}
                   autoComplete={isSignup ? "new-password" : "current-password"}
                   required
-                  invalid={!!err?.field("password")}
+                  invalid={passwordInvalid}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => { setPassword(e.target.value); setErr(null); }}
+                  onBlur={() => password && setTouched((t) => ({ ...t, password: true }))}
+                  onKeyUp={(e) => setCaps(e.getModifierState("CapsLock"))}
                   className="pr-11"
                 />
                 <button
@@ -130,6 +148,22 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
                   {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              {caps && (
+                <p className="flex items-center gap-1.5 text-sm text-ink">
+                  <TriangleAlert className="h-4 w-4 text-[#b58a00]" /> Caps Lock is on
+                </p>
+              )}
+              {isSignup && (
+                <ul aria-label="Password requirements" className="grid gap-1 pt-1 text-[13px]">
+                  {checks.map((c) => (
+                    <li key={c.label} className={clsx("flex items-center gap-1.5", c.ok ? "text-ok" : "text-slate")}>
+                      {c.ok ? <Check className="h-3.5 w-3.5" /> : <Circle className="h-3 w-3" />}
+                      {c.label}
+                      <span className="sr-only">{c.ok ? "(done)" : "(not yet)"}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Field>
 
             {formError && (
@@ -138,7 +172,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
               </p>
             )}
 
-            <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!email || !password}>
+            <Button type="submit" size="lg" className="w-full" loading={busy}>
               {isSignup ? "Create account" : "Log in"}
             </Button>
           </form>

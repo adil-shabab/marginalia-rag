@@ -42,3 +42,13 @@ Each phase ends with tests passing and a git commit.
 | U3 | **Answers that are easy to scan** | Passages mode: best match first and the rest folded, duplicate passages merged; "not found" suggests what to try next |
 | U4 | **Manage documents without opening them** | Row actions (ask, rename, delete), sort and status filters, "ready – ask now" notification when a document finishes reading |
 | U5 | **Help, mobile, finish** | Keyboard shortcuts help (?), mobile pass, E2E updated, README updated |
+
+## UX round 3 (second walkthrough: screens not touched in round 2)
+
+| Phase | Goal | What changes |
+|---|---|---|
+| V1 | **Sign up without friction** | Button never mysteriously disabled; field errors on blur and on submit, focus moves to the first problem; live password checklist; Caps Lock warning; return to the page you were on after logging in |
+| V2 | **Find your chats** | Chats grouped by date, search, rename and delete from the sidebar, long lists collapsed |
+| V3 | **Try it in one click** | "Try with sample documents" for empty accounts, so a new user gets a real answer within seconds |
+| V4 | **Document page that answers** | Ask right on the document page, past chats about the document, fewer suggestion chips, compact versions |
+| V5 | **Errors you can recover from** | Friendly not-found pages with a way back, offline banner, "session ended – log in again" that returns you to the same page; E2E + docs |
