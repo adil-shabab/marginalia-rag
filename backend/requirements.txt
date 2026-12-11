@@ -13,3 +13,4 @@ fastembed==0.4.2
 anthropic==2.20.0
 pytest==8.3.4
 pytest-django==4.9.0
+pydantic>=2.7

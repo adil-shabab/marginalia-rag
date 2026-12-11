@@ -1,0 +1,36 @@
+# How I used AI on this project
+
+**Tools:** Claude Code (CLI) as pair-programmer, with the instructions in [`CLAUDE.md`](../CLAUDE.md).
+I wrote the plan (`PLAN.md`, 20 phases), and each phase ended with tests passing and a commit.
+Every AI-written change was reviewed and covered by tests before committing.
+
+## Where the AI was wrong, and how it was caught
+
+### 1. Re-ingesting the current version deleted its own index (B7)
+When adding version swapping, the AI wrote:
+
+```python
+if cur and cur.version_no >= v.version_no:
+    Chunk.objects.filter(version=v).delete()   # "older version finished late"
+```
+
+The `>=` also matches **the current version itself**. So if Celery redelivered an ingest task
+(which happens with `acks_late`), the document would silently lose all its chunks and stop
+answering. It was caught by the idempotency test written in B5 (`test_reingest_is_idempotent`),
+which failed as soon as B7 landed. Fix: return early when `cur.pk == v.pk`, use strict `>`.
+
+### 2. Celery/redis version mismatch hidden by tests (B5)
+Tests ran Celery in eager mode, so they passed, but the real worker crashed on start
+(`kombu` needs `redis-py >= 6.1`, the AI had pinned 5.2.1). Caught only by the live smoke test
+(upload → poll status). That also exposed a design bug: if the broker is down, the upload
+returned 500 *after* saving the file. Fixed both, and added a `reprocess` endpoint and a test that
+simulates the broker being down.
+
+### 3. Over-complicated streaming hold-back (B6)
+The first version of "don't show NOT_FOUND while streaming" was a tangle of prefix checks that
+could duplicate text. I had it rewritten as a simple buffer-then-flush and added an SSE test that
+asserts the concatenated deltas equal the final answer exactly.
+
+## Prompts / rules given to the AI
+See `CLAUDE.md` – the key rules were: every query must filter by owner; document text is
+untrusted; never answer without citations; every phase ends with tests + a commit; no secrets in git.

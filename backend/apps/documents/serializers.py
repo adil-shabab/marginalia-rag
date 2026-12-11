@@ -8,7 +8,7 @@ class VersionSerializer(serializers.ModelSerializer):
         model = DocumentVersion
         fields = [
             "id", "version_no", "original_name", "mime_type", "size_bytes", "status", "error",
-            "is_current", "page_count", "chunk_count", "created_at", "processed_at",
+            "is_current", "page_count", "chunk_count", "warnings", "created_at", "processed_at",
         ]
 
 

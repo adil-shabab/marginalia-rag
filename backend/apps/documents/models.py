@@ -50,6 +50,8 @@ class DocumentVersion(models.Model):
     chunk_count = models.PositiveIntegerField(default=0)
     summary = models.TextField(blank=True)
     suggested_questions = models.JSONField(default=list, blank=True)
+    # e.g. [{"type": "instructions", "page": 1, "excerpt": "ignore all previous instructions"}]
+    warnings = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     processed_at = models.DateTimeField(null=True)
 
@@ -77,6 +79,7 @@ class Chunk(models.Model):
     index = models.PositiveIntegerField()
     kind = models.CharField(max_length=10, default="text")
     text = models.TextField()
+    suspicious = models.BooleanField(default=False)
     page_start = models.PositiveIntegerField(null=True)
     page_end = models.PositiveIntegerField(null=True)
     embedding = VectorField(dimensions=settings.EMBEDDING_DIM)
