@@ -9,6 +9,8 @@ import { ToastProvider } from "@/lib/toast";
 import { UploadsProvider } from "@/lib/uploads";
 import Library from "@/pages/Library";
 import DocumentPage from "@/pages/DocumentPage";
+import NewChat from "@/pages/NewChat";
+import ChatPage from "@/pages/ChatPage";
 
 const qc = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: (n, e: any) => n < 2 && !(e?.status >= 400 && e?.status < 500) } },
@@ -57,8 +59,8 @@ export default function App() {
                   <UploadsProvider>
                   <Shell>
                     <Routes>
-                      <Route path="/" element={<Placeholder name="new chat" />} />
-                      <Route path="/c/:id" element={<Placeholder name="chat" />} />
+                      <Route path="/" element={<NewChat />} />
+                      <Route path="/c/:id" element={<ChatPage key={location.pathname} />} />
                       <Route path="/documents" element={<Library />} />
                       <Route path="/documents/:id" element={<DocumentPage />} />
                       <Route path="/account" element={<Placeholder name="account" />} />

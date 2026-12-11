@@ -72,9 +72,7 @@ def answer(conversation, question):
         elif not llm.llm_enabled():
             status = Message.Status.EXTRACTIVE
             top = sources[:3]
-            text = "AI answers are turned off on this server, so here are the most relevant passages from your documents:\n\n" + "\n\n".join(
-                f"> {s['snippet'][:400]}{'…' if len(s['snippet']) > 400 else ''} [{s['n']}]" for s in top
-            )
+            text = "\n\n".join(_passage(s) for s in top)
             cited = top
             yield "delta", {"text": text}
         else:
@@ -109,6 +107,16 @@ def answer(conversation, question):
 
     msg = Message.objects.create(conversation=conversation, role="assistant", content=text, status=status, citations=cited)
     yield "done", {"message": serialize(msg)}
+
+
+def _passage(s):
+    """Render a retrieved chunk as Markdown: tables stay tables, prose becomes a quote."""
+    body = s["snippet"]
+    where = f"**{s['document_title']}**" + (f", page {s['page_start']}" if s["page_start"] else "")
+    if s["kind"] == "table":
+        return f"{where} [{s['n']}]\n\n{body}"
+    short = body if len(body) <= 450 else body[:450].rsplit(" ", 1)[0] + "…"
+    return f"{where} [{s['n']}]\n\n> {short}"
 
 
 def serialize(m):

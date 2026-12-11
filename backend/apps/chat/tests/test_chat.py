@@ -90,6 +90,7 @@ def test_extractive_mode_without_api_key(client_a):
     m = ask(client_a, new_conv(client_a), "What is the notice period when an employee resigns?")
     assert m["status"] == "extractive"
     assert m["citations"] and "[1]" in m["content"]
+    assert "**acme-handbook-v1**, page" in m["content"]
 
 
 def test_isolation_in_retrieval(client_a, client_b, monkeypatch):

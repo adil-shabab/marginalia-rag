@@ -1,0 +1,88 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { FileText } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Composer } from "@/components/Composer";
+import { Dropzone } from "@/components/Dropzone";
+import { ScopePicker } from "@/components/ScopePicker";
+import { api, ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { useDocuments } from "@/lib/queries";
+import { useToast } from "@/lib/toast";
+
+export default function NewChat() {
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { user } = useAuth();
+  const docs = useDocuments();
+  const [scope, setScope] = useState<string[]>(() => (params.get("doc") ? [params.get("doc")!] : []));
+  const [starting, setStarting] = useState(false);
+  const autoSent = useRef(false);
+
+  async function start(question: string) {
+    setStarting(true);
+    try {
+      const conv = await api.createConversation(scope);
+      qc.invalidateQueries({ queryKey: ["conversations"] });
+      nav(`/c/${conv.id}`, { state: { ask: question } });
+    } catch (e) {
+      toast("error", (e as ApiError).message);
+      setStarting(false);
+    }
+  }
+
+  useEffect(() => {
+    const q = params.get("q");
+    if (q && !autoSent.current) {
+      autoSent.current = true;
+      start(q);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const ready = (docs.data || []).filter((d) => d.current);
+  const noDocs = docs.data?.length === 0;
+  const firstName = user?.name?.split(" ")[0];
+
+  return (
+    <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center px-5 py-10 sm:px-8">
+      <h1 className="text-[34px] font-bold leading-tight sm:text-[40px]">
+        {firstName ? `${firstName}, what do you want to find out?` : "What do you want to find out?"}
+      </h1>
+      <p className="mt-2 text-slate">Answers come only from your documents, with the page each one came from.</p>
+
+      {noDocs ? (
+        <div className="mt-8">
+          <Dropzone large />
+          <p className="mt-3 text-sm text-slate">Start by adding a document. You can ask questions as soon as it’s read.</p>
+        </div>
+      ) : (
+        <>
+          <div className="mt-8">
+            <ScopePicker value={scope} onChange={setScope} />
+          </div>
+          <div className="mt-3">
+            <Composer autoFocus onSend={start} disabled={starting || ready.length === 0} placeholder={ready.length === 0 ? "Waiting for your documents to be read…" : undefined} />
+          </div>
+          {ready.length > 0 && (
+            <div className="mt-8">
+              <p className="mb-2 text-sm font-bold text-slate">Recently added</p>
+              <ul className="space-y-1">
+                {ready.slice(0, 4).map((d) => (
+                  <li key={d.id}>
+                    <Link to={`/documents/${d.id}`} className="flex items-center gap-2 rounded-field px-2 py-1.5 text-[14px] hover:bg-paper">
+                      <FileText className="h-4 w-4 text-slate" /> <span className="truncate">{d.title}</span>
+                      <span className="ml-auto text-[12px] text-slate">{d.current?.page_count ? `${d.current.page_count} p.` : ""}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
