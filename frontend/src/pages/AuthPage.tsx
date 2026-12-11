@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { Check, Circle, Eye, EyeOff, TriangleAlert } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button, Field, Input, Logo } from "@/components/ui";
 import { ApiError } from "@/lib/api";
@@ -49,6 +49,19 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const [err, setErr] = useState<ApiError | null>(null);
   const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>({});
   const [caps, setCaps] = useState(false);
+  // Why is the user here? A session that ran out deserves a sentence, not a silent bounce to the login form.
+  const [sessionEnded] = useState(() => {
+    const v = sessionStorage.getItem("marginalia.sessionEnded") === "1";
+    sessionStorage.removeItem("marginalia.sessionEnded");
+    return v;
+  });
+  // Too many attempts: count down to when trying again will work, instead of a static "try in 19s".
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
   const isSignup = mode === "signup";
   const local = validateAuth(email, password, isSignup);
   // Server errors win; otherwise show our own once the user has left the field (or tried to submit).
@@ -72,7 +85,9 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
       else await login(email, password);
       nav(from, { replace: true });
     } catch (e) {
-      setErr(e instanceof ApiError ? e : new ApiError(0, "unknown", "Something went wrong. Try again."));
+      const er = e instanceof ApiError ? e : new ApiError(0, "unknown", "Something went wrong. Try again.");
+      if (er.status === 429) { setWait(er.retryAfter ?? 30); setErr(null); return; }
+      setErr(er);
     } finally {
       setBusy(false);
     }
@@ -101,6 +116,11 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
             {isSignup ? "Free to try. Upload a PDF and ask it anything." : "Log in to your documents and chats."}
           </p>
 
+          {sessionEnded && !isSignup && (
+            <p role="status" className="mt-6 rounded-field border border-cobalt/30 bg-cobalt/5 px-3 py-2 text-sm">
+              Your session ended. Log in again to pick up where you left off.
+            </p>
+          )}
           <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
             {isSignup && (
               <Field label="Name" htmlFor="name" hint="Optional – shown only to you.">
@@ -172,8 +192,13 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
               </p>
             )}
 
-            <Button type="submit" size="lg" className="w-full" loading={busy}>
-              {isSignup ? "Create account" : "Log in"}
+            {wait > 0 && (
+              <p role="status" className="rounded-field border border-marker bg-marker/15 px-3 py-2 text-sm">
+                Too many attempts from this connection. For your security, you can try again in {wait} s.
+              </p>
+            )}
+            <Button type="submit" size="lg" className="w-full" loading={busy} disabled={wait > 0}>
+              {wait > 0 ? `Try again in ${wait} s` : isSignup ? "Create account" : "Log in"}
             </Button>
           </form>
 

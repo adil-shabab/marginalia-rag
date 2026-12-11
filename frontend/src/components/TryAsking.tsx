@@ -1,4 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
+import { pollUntilSummary } from "@/lib/queries";
 import { MessageSquareText } from "lucide-react";
 import { api } from "@/lib/api";
 import type { Doc } from "@/lib/types";
@@ -6,7 +7,7 @@ import type { Doc } from "@/lib/types";
 /** Ready-made questions from the user's own documents – the fastest way to a first answer. */
 export function TryAsking({ docs, onAsk }: { docs: Doc[]; onAsk: (question: string, docId: string) => void }) {
   const recent = docs.slice(0, 3);
-  const details = useQueries({ queries: recent.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api.document(d.id), staleTime: 60_000 })) });
+  const details = useQueries({ queries: recent.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api.document(d.id), staleTime: 60_000, refetchInterval: pollUntilSummary })) });
   // Specific questions first, one per document before seconds, generic fallbacks only to fill gaps.
   const generic = /^what (is .+ about|are the (most important|key) points.*)\?$/i;
   const per = details.map((q) => (q.data ? q.data.suggested_questions.map((question) => ({ question, doc: q.data! })) : []));

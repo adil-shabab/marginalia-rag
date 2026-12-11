@@ -43,7 +43,7 @@ Each phase ends with tests passing and a git commit.
 | U4 | **Manage documents without opening them** | Row actions (ask, rename, delete), sort and status filters, "ready – ask now" notification when a document finishes reading |
 | U5 | **Help, mobile, finish** | Keyboard shortcuts help (?), mobile pass, E2E updated, README updated |
 
-## UX round 3 (second walkthrough: screens not touched in round 2)
+## UX round 3 (second walkthrough: screens not touched in round 2) – done
 
 | Phase | Goal | What changes |
 |---|---|---|

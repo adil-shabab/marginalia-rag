@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { AlertTriangle, ArrowUpRight, Check, FileUp, Loader2, MessageSquareText, Pencil, RotateCw, ShieldAlert, Trash2 } from "lucide-react";
 import { Composer } from "@/components/Composer";
-import { useConversations } from "@/lib/queries";
+import { pollUntilSummary, useConversations } from "@/lib/queries";
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Confirm } from "@/components/Confirm";
+import { NotFound } from "@/components/NotFound";
 import { Button, Skeleton } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { ago, bytes } from "@/lib/format";
@@ -84,12 +85,7 @@ export default function DocumentPage() {
   const q = useQuery({
     queryKey: ["document", id],
     queryFn: () => api.document(id),
-    refetchInterval: (query) => {
-      const d = query.state.data;
-      if (!d) return false;
-      // keep polling while reading, and briefly after, until the summary lands
-      return busy(d.latest) || (d.current && !d.summary) ? 2000 : false;
-    },
+    refetchInterval: pollUntilSummary,
   });
 
   useTitle(q.data?.title);
@@ -152,11 +148,12 @@ export default function DocumentPage() {
     );
   if (q.isError)
     return (
-      <div className="mx-auto max-w-3xl px-8 py-16 text-center">
-        <h1 className="text-2xl font-bold">This document doesn’t exist</h1>
-        <p className="mt-2 text-slate">It may have been deleted. </p>
-        <Link to="/documents" className="mt-4 inline-block font-bold text-cobalt">Back to documents</Link>
-      </div>
+      <NotFound
+        title="This document doesn’t exist"
+        body="It may have been deleted, or the link is from another account."
+        primary={{ label: "Your documents", to: "/documents" }}
+        secondary={{ label: "Start a new chat", to: "/" }}
+      />
     );
 
   const doc = q.data!;

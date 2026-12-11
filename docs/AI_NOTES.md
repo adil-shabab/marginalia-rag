@@ -56,6 +56,12 @@ To make passages mode lead with the right passage, the AI added a word-overlap r
 ### 7. Suggestions that the app itself refused
 The suggested questions ("What does it say about term?") looked fine. Clicking one returned "Not in your documents" because it scored 0.574 against the 0.58 relevance gate. Fix: name the document in the question (0.70+) and drop any suggestion that doesn't pass the gate. The test is `test_unanswerable_suggestions_are_dropped`.
 
+### 8. A fix that would have broken refusals (UX round 3)
+Short questions asked on the document page ("Are pets allowed?") were refused: similarity 0.54 against the 0.58 gate. The obvious fix was adding the document's name to the search query. It lifted the right answers to 0.70+, but measuring off-topic questions too showed "Who won the cricket world cup?" rising from 0.43 to 0.68 against a lease. That fix would have made the app guess, so I rejected it. Instead, a passage containing *every* key word of the question gets +0.08. I measured both versions on the same 33 questions with the bonus off and on. My first write-up of the "before" numbers was an estimate and was wrong (I had written 9/16 refused; the measured figure was 5/16), so the table in `docs/calibration.md` holds only measured numbers.
+
+### 9. Questions that never appeared (UX round 3)
+A new end-to-end test failed intermittently. Different tests failed on different runs, and it looked like the login rate limit, which had caused flaky runs before. The server logs showed no 429s and no failed uploads. The real cause was a race: a document is marked "ready" before its suggested questions are written, and the screen fetched them once, at "ready", and never again. On a busy server the questions arrived a moment too late and stayed hidden until a reload. Fixed by re-checking until the summary lands (capped at about a minute), with unit tests for the rule.
+
 ## How I checked AI output in general
 - **Every phase had tests before moving on**, and the bugs above were caught by tests written in
   *earlier* phases (regression value).

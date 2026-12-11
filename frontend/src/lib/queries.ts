@@ -16,3 +16,16 @@ export function useDocuments() {
 export function useConversations() {
   return useQuery({ queryKey: ["conversations"], queryFn: api.conversations });
 }
+
+/**
+ * A document is marked ready before its summary and suggested questions are written (a separate
+ * background step). Keep re-checking until they arrive – but give up after ~1 minute so a failed
+ * summary can't poll forever.
+ */
+export function pollUntilSummary(q: { state: { data?: { current?: unknown; summary?: string; latest?: { status: string } | null }; dataUpdateCount: number } }) {
+  const d = q.state.data;
+  if (!d) return false as const;
+  const reading = d.latest?.status === "queued" || d.latest?.status === "processing";
+  if (reading) return 2000;
+  return d.current && !d.summary && q.state.dataUpdateCount < 30 ? 2000 : (false as const);
+}

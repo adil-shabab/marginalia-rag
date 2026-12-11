@@ -32,10 +32,13 @@ docker compose up --build
 **Tests**
 
 ```bash
-bin/test                    # 74 backend tests (pytest, real Postgres + Redis in Docker)
-cd frontend && npm test     # unit tests (vitest)
-cd frontend && npm run e2e  # Playwright end-to-end against the running stack (uses local Chrome)
+bin/test                    # 77 backend tests (pytest, real Postgres + Redis in Docker)
+cd frontend && npm test     # 26 unit tests (vitest)
+cd frontend && npm run e2e  # 5 Playwright end-to-end journeys against the running stack (uses local Chrome)
 ```
+
+The E2E journeys sign up fresh accounts, and login/sign-up is limited to 10 a minute per IP. If you run
+them back to back, wait a minute between runs or set `THROTTLE_AUTH=100/min` in `.env` locally.
 
 Other settings (all optional) are documented in `.env.example` and `backend/config/settings.py`:
 `PORT`, `LLM_MODEL` (default `claude-opus-5-5`), `RETRIEVAL_MIN_SCORE`, `MAX_UPLOAD_MB` and the throttle rates.
@@ -102,9 +105,17 @@ browser ──► nginx gateway ──► Django API ×2 (load-balanced) ──�
 - **Documents list:** ask about, rename or delete a document from its row, filter by status (ready / reading / needs attention), and sort. A "ready – Ask about it" notice appears wherever you are when reading finishes.
 - **Help and mobile:** press `?` for keyboard shortcuts. Every screen was checked at phone width.
 
+**UX round 3** went through the screens round 2 didn't touch:
+- **Sign-up:** errors appear when you leave a field or press the button, and focus jumps to the first problem. There is a live password checklist (at least 8 characters, not only numbers, not based on your email) and a Caps Lock warning. After logging in you return to the page you were on.
+- **Chats:** grouped by Today / Yesterday / Previous 7 days / Earlier, searchable once there are more than six, and renamed or deleted from the sidebar.
+- **Try it in one click:** an empty account offers four sample documents (a lease, a report full of tables, an 8-page manual, and a proposal with a hidden instruction aimed at AI). They go into your own private library, so a new user gets a sourced answer within seconds.
+- **The document page answers questions:** ask right there (the chat is limited to that document), see your past chats about it, and see three suggestions with the rest folded.
+- **Recovering from errors:** dead links to chats and documents say what happened and offer a way back. There is an offline banner. An expired session says "Your session ended" and returns you to the same page. Too many login attempts show a countdown instead of a bare error.
+- **Found while testing:** short questions asked on the document page ("Are pets allowed?") were refused, because short questions embed weakly. A passage that contains every key word of the question now gets a small bonus at the relevance gate. Measured on 33 questions: wrong refusals went from 5/16 to 1/16, with no new wrong answers (`docs/calibration.md`). End-to-end tests also caught suggested questions that never appeared until a reload when the server was busy; fixed.
+
 **Production concerns built in:** load balancing (nginx in front of 2 API replicas, with
-transparent failover tested by killing a replica under traffic), rate limits (per IP at the edge;
-per user for login, upload and ask, stored in Redis so they hold across replicas), and
+transparent failover tested by killing a replica under traffic), rate limits (per IP at the edge and
+for login/sign-up; per user for upload and ask; stored in Redis so they hold across replicas), and
 **`Idempotency-Key`** on upload, new version and ask (including streaming). That means retries
 never create duplicate documents or pay for the same question twice.
 

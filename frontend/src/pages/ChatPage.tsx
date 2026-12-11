@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Trash2 } from "lucide-react";
 import { FollowUps, MessageActions } from "@/components/MessageActions";
 import { NotFoundHelp } from "@/components/NotFoundHelp";
+import { NotFound } from "@/components/NotFound";
 import { PassagesAnswer } from "@/components/PassagesAnswer";
 import { focusQuestion } from "@/lib/passages";
 import { useUploads } from "@/lib/uploads";
@@ -121,7 +122,14 @@ export default function ChatPage() {
   }
 
   if (conv.isError)
-    return <div className="p-10 text-center text-slate">This chat doesn’t exist or was deleted.</div>;
+    return (
+      <NotFound
+        title="This chat doesn’t exist"
+        body="It may have been deleted, or the link is from another account."
+        primary={{ label: "Start a new chat", to: "/" }}
+        secondary={{ label: "Your documents", to: "/documents" }}
+      />
+    );
 
   return (
     <div className="flex h-full">

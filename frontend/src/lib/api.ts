@@ -65,6 +65,8 @@ async function refresh(): Promise<boolean> {
   })
     .then(async (r) => {
       if (!r.ok) {
+        // Tell the login page why the user is there, so it can say so.
+        sessionStorage.setItem("marginalia.sessionEnded", "1");
         tokens.set(null);
         return false;
       }

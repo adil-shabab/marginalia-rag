@@ -1,5 +1,6 @@
 import { DropAnywhere } from "@/components/DropAnywhere";
 import { ChatList } from "@/components/ChatList";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { ReadyNotifier } from "@/components/ReadyNotifier";
 import clsx from "clsx";
@@ -188,6 +189,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </button>
           <Logo />
         </header>
+        <OfflineBanner />
         <DropAnywhere />
         <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
         <ReadyNotifier />
