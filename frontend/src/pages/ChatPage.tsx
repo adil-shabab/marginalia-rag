@@ -5,6 +5,8 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Answer } from "@/components/Answer";
 import { Composer, type ComposerHandle } from "@/components/Composer";
 import { Confirm } from "@/components/Confirm";
+import { EvidencePanel, SourceList } from "@/components/EvidencePanel";
+import { claimFor } from "@/lib/highlight";
 import { ScopePicker } from "@/components/ScopePicker";
 import { Skeleton } from "@/components/ui";
 import { api, ApiError, ask } from "@/lib/api";
@@ -20,7 +22,7 @@ export default function ChatPage() {
   const conv = useQuery({ queryKey: ["conversation", id], queryFn: () => api.conversation(id) });
   const [live, setLive] = useState<Message[]>([]);
   const [streaming, setStreaming] = useState(false);
-  const [active, setActive] = useState<Citation | null>(null);
+  const [active, setActive] = useState<{ c: Citation; claim: string; msg: string } | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -122,7 +124,20 @@ export default function ChatPage() {
                       {m.citations.length ? `Reading ${m.citations.length} passages…` : "Searching your documents…"}
                     </p>
                   ) : (
-                    <Answer message={m} active={active?.n} onCite={setActive} />
+                    <>
+                      <Answer
+                        message={m}
+                        active={active?.msg === m.id ? active.c.n : null}
+                        onCite={(c) => setActive({ c, claim: claimFor(m.content, c.n), msg: m.id })}
+                      />
+                      {!m.pending && (
+                        <SourceList
+                          citations={m.citations}
+                          active={active?.msg === m.id ? active.c.n : null}
+                          onOpen={(c) => setActive({ c, claim: claimFor(m.content, c.n), msg: m.id })}
+                        />
+                      )}
+                    </>
                   )}
                 </div>
               ),
@@ -136,6 +151,8 @@ export default function ChatPage() {
           <p className="mt-2 text-center text-[12px] text-slate">Answers use only your documents. Check the sources for anything important.</p>
         </div>
       </div>
+
+      {active && <EvidencePanel key={`${active.msg}-${active.c.n}`} citation={active.c} claim={active.claim} onClose={() => setActive(null)} />}
 
       <Confirm
         open={confirmDel}
