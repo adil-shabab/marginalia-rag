@@ -28,3 +28,14 @@ describe("pageLabel", () => {
     expect(pageLabel({ page_start: null, page_end: null })).toBe("");
   });
 });
+
+import { answerAsText } from "@/components/MessageActions";
+describe("answerAsText", () => {
+  it("drops markers and lists sources", () => {
+    const text = answerAsText({
+      id: "1", role: "assistant", status: "answered", created_at: "", content: "Notice is **90 days** [1].",
+      citations: [{ n: 1, chunk_id: 1, document_id: "d", document_title: "Handbook", version_no: 2, page_start: 2, page_end: 2, kind: "text", snippet: "", score: 1 }],
+    });
+    expect(text).toBe("Notice is 90 days.\n\nSources:\n1. Handbook, page 2");
+  });
+});

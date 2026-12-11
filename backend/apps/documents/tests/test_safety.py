@@ -73,6 +73,7 @@ def test_source_tag_breakout_is_neutralised():
 @pytest.mark.django_db(transaction=True)
 def test_summary_and_questions_extractive(client_a, settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path
+    settings.RETRIEVAL_MIN_SCORE = -1  # hash embeddings in tests: let the answerable check pass
     f = SimpleUploadedFile("h.pdf", (FIX / "acme-handbook-v1.pdf").read_bytes(), content_type="application/pdf")
     doc = client_a.post("/api/documents", {"file": f}, format="multipart").json()
     detail = client_a.get(f"/api/documents/{doc['id']}").json()
@@ -85,6 +86,7 @@ def test_summary_uses_claude_when_configured(client_a, settings, tmp_path, monke
     from apps.documents import summaries
 
     settings.MEDIA_ROOT = tmp_path
+    settings.RETRIEVAL_MIN_SCORE = -1
     monkeypatch.setattr(summaries, "summarize", lambda title, chunks: ("An HR handbook.", ["Q1?", "Q2?"]))
     f = SimpleUploadedFile("h.pdf", (FIX / "acme-handbook-v1.pdf").read_bytes(), content_type="application/pdf")
     doc = client_a.post("/api/documents", {"file": f}, format="multipart").json()
@@ -100,3 +102,19 @@ def test_section_headings_from_flowing_text():
     assert section_headings(lease) == ["Term", "Rent and Deposit", "Termination", "Use of Premises"]
     manual = "Chapter 8: Filter replacement Replace the HEPA filter. Chapter 9: Troubleshooting | Problem |"
     assert section_headings(manual) == ["Filter replacement", "Troubleshooting"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_unanswerable_suggestions_are_dropped(client_a, settings, tmp_path, monkeypatch):
+    """A suggested question that the relevance gate would refuse must never be shown."""
+    from apps.chat import retrieval
+    from apps.documents import summaries
+
+    settings.MEDIA_ROOT = tmp_path
+    monkeypatch.setattr(summaries, "summarize", lambda title, chunks: ("S.", ["Good question?", "Off-topic question?"]))
+    real = retrieval.search
+    monkeypatch.setattr(retrieval, "search", lambda user, q, **kw: [] if "Off-topic" in q else real(user, q, **kw))
+    settings.RETRIEVAL_MIN_SCORE = -1
+    f = SimpleUploadedFile("h.pdf", (FIX / "acme-handbook-v1.pdf").read_bytes(), content_type="application/pdf")
+    doc = client_a.post("/api/documents", {"file": f}, format="multipart").json()
+    assert client_a.get(f"/api/documents/{doc['id']}").json()["suggested_questions"] == ["Good question?"]

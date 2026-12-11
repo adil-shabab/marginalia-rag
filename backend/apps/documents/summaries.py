@@ -99,6 +99,11 @@ def _about(h: str) -> str:
     return " ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in h.split())
 
 
+def _doc_ref(title: str) -> str:
+    """'Lease agreement' -> 'the lease agreement'. Naming the document makes the question findable."""
+    return "the " + _about(title) if not any(c.isupper() for w in title.split()[1:] for c in w) else title
+
+
 def extractive_summary(title, chunks):
     """No-LLM fallback: first sentences of prose + questions built from section headings and table rows."""
     from .safety import is_suspicious
@@ -107,7 +112,8 @@ def extractive_summary(title, chunks):
     # Never repeat injected instructions back to the user as if they were a summary.
     sentences = [s for s in re.split(r"(?<=[.!?])\s+", prose) if s and not is_suspicious(s)]
     summary = " ".join(sentences[:3])[:500]
-    questions = [f"What does it say about {_about(h)}?" for h in section_headings(prose)]
+    ref = _doc_ref(title)
+    questions = [f"What does {ref} say about {_about(h)}?" for h in section_headings(prose)]
     for c in chunks:
         if c.startswith("|"):
             for line in c.splitlines()[2:]:
@@ -117,9 +123,9 @@ def extractive_summary(title, chunks):
                     continue
                 # Row labels are often names ("North America", "Helios Retail") – keep their case.
                 numeric = any(re.search(r"\d", x) for x in cells[1:])
-                q = f"What are the figures for {cell}?" if numeric else f"What does it say about {_about(cell)}?"
+                q = f"What are the figures for {cell} in {ref}?" if numeric else f"What does {ref} say about {_about(cell)}?"
                 if q not in questions:
                     questions.append(q)
     if not questions:
-        questions = ["What is this document about?", "What are the most important points?"]
+        questions = [f"What is {ref} about?", f"What are the most important points in {ref}?"]
     return summary, questions[:5]

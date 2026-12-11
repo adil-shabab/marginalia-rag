@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { ArrowDown, Trash2 } from "lucide-react";
+import { FollowUps, MessageActions } from "@/components/MessageActions";
+import { useUploads } from "@/lib/uploads";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Answer } from "@/components/Answer";
@@ -30,6 +32,9 @@ export default function ChatPage() {
   const bottom = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
   const started = useRef<string | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const [awayFromBottom, setAway] = useState(false);
+  const { uploadFiles } = useUploads();
 
   const messages = [...(conv.data?.messages || []), ...live];
 
@@ -88,6 +93,13 @@ export default function ChatPage() {
 
   useEffect(() => () => abort.current?.abort(), []);
 
+  const questionBefore = (m: Message) => {
+    const i = messages.findIndex((x) => x.id === m.id);
+    return [...messages.slice(0, i)].reverse().find((x) => x.role === "user")?.content;
+  };
+  const asked = messages.filter((m) => m.role === "user").map((m) => m.content);
+  const lastAnswer = [...messages].reverse().find((m) => m.role === "assistant");
+
   async function setScope(ids: string[]) {
     try {
       await api.updateConversation(id, { document_ids: ids });
@@ -118,7 +130,11 @@ export default function ChatPage() {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div
+          ref={scroller}
+          onScroll={(e) => { const el = e.currentTarget; setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 300); }}
+          className="relative flex-1 overflow-y-auto"
+        >
           <div className="mx-auto max-w-[720px] space-y-6 px-5 py-8">
             {conv.isLoading && <Skeleton className="h-20" />}
             {messages.map((m) =>
@@ -141,11 +157,20 @@ export default function ChatPage() {
                         onCite={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
                       />
                       {!m.pending && (
-                        <SourceList
-                          citations={m.citations}
-                          active={active?.msg === m.id ? active.c.n : null}
-                          onOpen={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
-                        />
+                        <>
+                          <SourceList
+                            citations={m.citations}
+                            active={active?.msg === m.id ? active.c.n : null}
+                            onOpen={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
+                          />
+                          <MessageActions
+                            message={m}
+                            onAskAgain={!streaming && questionBefore(m) ? () => send(questionBefore(m)!) : undefined}
+                          />
+                          {m === lastAnswer && !streaming && (m.status === "answered" || m.status === "extractive") && (
+                            <FollowUps message={m} asked={asked} onAsk={send} />
+                          )}
+                        </>
                       )}
                     </>
                   )}
@@ -156,8 +181,23 @@ export default function ChatPage() {
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-[720px] px-5 pb-5">
-          <Composer ref={composer} onSend={send} streaming={streaming} onStop={() => abort.current?.abort()} autoFocus />
+        <div className="relative mx-auto w-full max-w-[720px] px-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-5 sm:pb-5">
+          {awayFromBottom && (
+            <button
+              onClick={() => bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" })}
+              className="absolute -top-12 left-1/2 inline-flex -translate-x-1/2 animate-slide-in items-center gap-1.5 rounded-full border border-rule bg-sheet px-3 py-1.5 text-[13px] font-bold shadow-lg"
+            >
+              <ArrowDown className="h-4 w-4" /> Latest
+            </button>
+          )}
+          <Composer
+            ref={composer}
+            onSend={send}
+            streaming={streaming}
+            onStop={() => abort.current?.abort()}
+            autoFocus
+            onAttach={(files) => uploadFiles(files, { quiet: false })}
+          />
           <p className="mt-2 text-center text-[12px] text-slate">Answers use only your documents. Check the sources for anything important.</p>
         </div>
       </div>

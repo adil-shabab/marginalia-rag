@@ -7,5 +7,5 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   // In dev, talk to the Docker gateway so the API is load-balanced exactly like production.
   server: { port: 5173, proxy: { "/api": { target: "http://localhost:8080", changeOrigin: true } } },
-  test: { environment: "node" },
+  test: { environment: "node", include: ["src/**/*.test.ts"] },
 });

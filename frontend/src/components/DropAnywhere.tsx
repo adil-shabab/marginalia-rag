@@ -1,6 +1,6 @@
 import { FileUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useUploads } from "@/lib/uploads";
 
 /** Drag files over any screen to add them – no need to find the upload box first. */
@@ -8,7 +8,6 @@ export function DropAnywhere() {
   const { uploadFiles } = useUploads();
   const [over, setOver] = useState(false);
   const depth = useRef(0);
-  const nav = useNavigate();
   const loc = useLocation();
 
   useEffect(() => {
@@ -25,8 +24,8 @@ export function DropAnywhere() {
       e.preventDefault();
       const files = Array.from(e.dataTransfer!.files);
       if (!files.length) return;
-      uploadFiles(files);
-      if (!loc.pathname.startsWith("/documents")) nav("/documents");
+      // On the Documents page the upload list shows progress; elsewhere, stay put and report by toast.
+      uploadFiles(files, { quiet: loc.pathname === "/documents" });
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragleave", leave);
@@ -38,7 +37,7 @@ export function DropAnywhere() {
       window.removeEventListener("dragover", overH);
       window.removeEventListener("drop", drop);
     };
-  }, [uploadFiles, nav, loc.pathname]);
+  }, [uploadFiles, loc.pathname]);
 
   if (!over) return null;
   return (

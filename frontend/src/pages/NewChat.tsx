@@ -8,6 +8,7 @@ import { ScopePicker } from "@/components/ScopePicker";
 import { TryAsking } from "@/components/TryAsking";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useUploads } from "@/lib/uploads";
 import { useDocuments } from "@/lib/queries";
 import { useToast } from "@/lib/toast";
 import { useTitle } from "@/lib/useTitle";
@@ -20,6 +21,7 @@ export default function NewChat() {
   const toast = useToast();
   const { user } = useAuth();
   const docs = useDocuments();
+  const { uploadFiles } = useUploads();
   const [scope, setScope] = useState<string[]>(() => (params.get("doc") ? [params.get("doc")!] : []));
   const [starting, setStarting] = useState(false);
   const autoSent = useRef(false);
@@ -81,7 +83,7 @@ export default function NewChat() {
             <ScopePicker value={scope} onChange={setScope} />
           </div>
           <div className="mt-3">
-            <Composer autoFocus onSend={start} disabled={starting || ready.length === 0} placeholder={ready.length === 0 ? "Waiting for your documents to be read…" : undefined} />
+            <Composer autoFocus onSend={(q) => start(q)} onAttach={(files) => uploadFiles(files, { quiet: false })} disabled={starting || ready.length === 0} placeholder={ready.length === 0 ? "Waiting for your documents to be read…" : undefined} />
           </div>
           <TryAsking docs={ready} onAsk={(q, docId) => start(q, docId)} />
           {ready.length > 0 && (

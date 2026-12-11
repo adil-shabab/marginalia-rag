@@ -118,5 +118,19 @@ def summarize_version(self, version_id):
         from .summaries import extractive_summary
 
         summary, questions = extractive_summary(v.document.title, chunks)
+    questions = answerable(v, questions)
     DocumentVersion.objects.filter(pk=version_id).update(summary=summary, suggested_questions=questions)
     return "ok"
+
+
+def answerable(version, questions):
+    """Only suggest questions this app will actually answer: each must clear the same relevance gate
+    a real question has to clear. A suggestion that ends in 'Not in your documents' is worse than none."""
+    from apps.chat import retrieval
+
+    keep = []
+    for q in questions:
+        hits = retrieval.search(version.owner, q, document_ids=[version.document_id], k=3)
+        if retrieval.relevant(hits):
+            keep.append(q)
+    return keep

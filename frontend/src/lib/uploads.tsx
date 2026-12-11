@@ -18,7 +18,8 @@ export type UploadItem = {
 
 type Ctx = {
   items: UploadItem[];
-  uploadFiles: (files: File[]) => void;
+  /** quiet=false: report through toasts too (for uploads started outside the Documents page). */
+  uploadFiles: (files: File[], opts?: { quiet?: boolean }) => void;
   uploadVersion: (docId: string, file: File) => Promise<boolean>;
   clearFinished: () => void;
 };
@@ -41,7 +42,13 @@ export function UploadsProvider({ children }: { children: ReactNode }) {
   const patch = (id: string, p: Partial<UploadItem>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
 
   const uploadFiles = useCallback(
-    (files: File[]) => {
+    (files: File[], opts: { quiet?: boolean } = { quiet: true }) => {
+      const loud = opts.quiet === false;
+      const ok = files.filter((f) => !validateFile(f));
+      if (loud) {
+        files.filter((f) => validateFile(f)).forEach((f) => toast("error", `“${f.name}”: ${validateFile(f)}`));
+        if (ok.length) toast("info", ok.length === 1 ? `Adding “${ok[0].name}”. You can ask about it once it’s read.` : `Adding ${ok.length} files. You can ask about them once they’re read.`);
+      }
       for (const f of files) {
         const id = crypto.randomUUID();
         const invalid = validateFile(f);
@@ -54,7 +61,10 @@ export function UploadsProvider({ children }: { children: ReactNode }) {
             qc.invalidateQueries({ queryKey: ["documents"] });
             if (doc.duplicate_of) toast("info", `“${f.name}” has the same content as “${doc.duplicate_of.title}”.`);
           })
-          .catch((e: ApiError) => patch(id, { state: "error", error: e.field?.("file") || e.message }));
+          .catch((e: ApiError) => {
+            patch(id, { state: "error", error: e.field?.("file") || e.message });
+            if (loud) toast("error", `“${f.name}”: ${e.field?.("file") || e.message}`);
+          });
       }
     },
     [qc, toast],
