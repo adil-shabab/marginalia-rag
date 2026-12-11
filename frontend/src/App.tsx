@@ -4,6 +4,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { Spinner } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import AuthPage from "@/pages/AuthPage";
+import Shell from "@/components/Shell";
+import { ToastProvider } from "@/lib/toast";
 
 const qc = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: (n, e: any) => n < 2 && !(e?.status >= 400 && e?.status < 500) } },
@@ -33,26 +35,39 @@ export function FullPageSpinner() {
 }
 
 function Placeholder({ name }: { name: string }) {
-  const { user, logout } = useAuth();
-  return (
-    <div className="p-10">
-      {name} – {user?.email} <button onClick={logout}>Log out</button>
-    </div>
-  );
+  return <div className="p-10 text-slate">{name}</div>;
 }
 
 export default function App() {
   return (
     <QueryClientProvider client={qc}>
+      <ToastProvider>
       <AuthProvider>
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<PublicOnly><AuthPage mode="login" /></PublicOnly>} />
             <Route path="/signup" element={<PublicOnly><AuthPage mode="signup" /></PublicOnly>} />
-            <Route path="/*" element={<Protected><Placeholder name="app" /></Protected>} />
+            <Route
+              path="/*"
+              element={
+                <Protected>
+                  <Shell>
+                    <Routes>
+                      <Route path="/" element={<Placeholder name="new chat" />} />
+                      <Route path="/c/:id" element={<Placeholder name="chat" />} />
+                      <Route path="/documents" element={<Placeholder name="documents" />} />
+                      <Route path="/documents/:id" element={<Placeholder name="document" />} />
+                      <Route path="/account" element={<Placeholder name="account" />} />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </Shell>
+                </Protected>
+              }
+            />
           </Routes>
         </BrowserRouter>
       </AuthProvider>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }
