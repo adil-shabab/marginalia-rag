@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
+from apps.core.idempotency import idempotent
 from apps.core.throttles import AskThrottle
 
 from . import answering
@@ -35,6 +36,7 @@ class ConversationViewSet(ModelViewSet):
         serializer.save(owner=self.request.user)
 
     @action(detail=True, methods=["post"])
+    @idempotent
     def ask(self, request, pk=None):
         conv = self.get_object()
         s = AskSerializer(data=request.data)

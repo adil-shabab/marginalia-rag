@@ -6,6 +6,7 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
+from apps.core.idempotency import idempotent
 from apps.core.throttles import UploadThrottle
 
 from . import services, storage
@@ -29,18 +30,30 @@ class DocumentViewSet(ModelViewSet):
             return [*super().get_throttles(), UploadThrottle()]
         return super().get_throttles()
 
+    @idempotent
     def create(self, request, *args, **kwargs):
         doc = services.create_document(request.user, request.FILES.get("file"), request.data.get("title"))
         doc = self.get_queryset().get(pk=doc.pk)
-        return Response(DocumentDetailSerializer(doc).data, status=status.HTTP_201_CREATED)
+        data = DocumentDetailSerializer(doc).data
+        # Same content already uploaded as another document? Tell the user (don't block).
+        dup = services.find_duplicate(request.user, doc)
+        data["duplicate_of"] = {"id": str(dup.id), "title": dup.title} if dup else None
+        return Response(data, status=status.HTTP_201_CREATED)
 
     def perform_destroy(self, instance):
         services.delete_document(instance)
 
     @action(detail=True, methods=["post"])
+    @idempotent
     def versions(self, request, pk=None):
         doc = self.get_object()
-        v = services.add_version(doc, request.FILES.get("file"))
+        try:
+            v = services.add_version(doc, request.FILES.get("file"))
+        except services.IdenticalVersion:
+            return Response(
+                {"error": {"code": "identical_version", "message": "This file is identical to the current version."}},
+                status=409,
+            )
         return Response(VersionSerializer(v).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["delete"], url_path=r"versions/(?P<version_id>[0-9a-f-]+)")

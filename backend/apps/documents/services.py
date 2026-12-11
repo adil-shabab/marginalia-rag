@@ -44,9 +44,33 @@ def create_document(user, uploaded, title=None):
     return doc
 
 
+class IdenticalVersion(Exception):
+    pass
+
+
+def _sha(uploaded):
+    import hashlib
+
+    h = hashlib.sha256()
+    for c in uploaded.chunks():
+        h.update(c)
+    uploaded.seek(0)
+    return h.hexdigest()
+
+
+def find_duplicate(user, doc):
+    v = doc.versions.first()
+    other = (DocumentVersion.objects.filter(owner=user, sha256=v.sha256).exclude(document=doc)
+             .select_related("document").first())
+    return other.document if other else None
+
+
 @transaction.atomic
 def add_version(doc, uploaded):
     ext, mime = validate_upload(uploaded)
+    latest = doc.versions.first()
+    if latest and latest.status != DocumentVersion.Status.FAILED and latest.sha256 == _sha(uploaded):
+        raise IdenticalVersion()
     # Lock the document row so two concurrent uploads can't get the same version number.
     Document.objects.select_for_update().get(pk=doc.pk)
     rel, sha, size = storage.save_upload(doc.owner_id, uploaded, ext)

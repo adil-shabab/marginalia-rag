@@ -16,5 +16,6 @@ def handler(exc, context):
         wait = getattr(exc, "wait", None)
         body["code"] = "rate_limited"
         body["message"] = f"Too many requests. Try again in {int(wait or 1)}s."
+        body["retry_after"] = int(wait or 1)
     response.data = {"error": body}
     return response
