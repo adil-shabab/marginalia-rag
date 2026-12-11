@@ -17,3 +17,15 @@ export function pages(start: number | null, end: number | null) {
   if (!start) return null;
   return start === end || !end ? `p. ${start}` : `pp. ${start}–${end}`;
 }
+
+export type DateGroup = "Today" | "Yesterday" | "Previous 7 days" | "Earlier";
+
+/** Chat-list sections. Calendar days in the user's time zone, not 24-hour windows. */
+export function dateGroup(iso: string, now = new Date()): DateGroup {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((day(now) - day(new Date(iso))) / 86_400_000);
+  if (diff <= 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  if (diff < 7) return "Previous 7 days";
+  return "Earlier";
+}

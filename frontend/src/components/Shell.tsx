@@ -1,4 +1,5 @@
 import { DropAnywhere } from "@/components/DropAnywhere";
+import { ChatList } from "@/components/ChatList";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { ReadyNotifier } from "@/components/ReadyNotifier";
 import clsx from "clsx";
@@ -6,7 +7,7 @@ import { FileText, Keyboard, LogOut, Menu, MessageSquarePlus, Moon, MoreHorizont
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
-import { useConversations, useDocuments } from "@/lib/queries";
+import { useDocuments } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
 import { StatusDot } from "./StatusBadge";
 import { Kbd, Logo, Skeleton } from "./ui";
@@ -34,7 +35,6 @@ const itemCls = ({ isActive }: { isActive: boolean }) =>
 
 function Sidebar({ onNavigate }: { onNavigate: () => void }) {
   const docs = useDocuments();
-  const convs = useConversations();
   const nav = useNavigate();
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
@@ -89,14 +89,7 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
         </div>
 
         <SectionHead title="Chats" />
-        <div className="space-y-0.5 px-2">
-          {convs.data?.length === 0 && <p className="px-3 py-1 text-[13px] text-slate">Your questions will appear here.</p>}
-          {convs.data?.map((c) => (
-            <NavLink key={c.id} to={`/c/${c.id}`} onClick={onNavigate} className={itemCls}>
-              <span className="truncate">{c.title}</span>
-            </NavLink>
-          ))}
-        </div>
+        <ChatList onNavigate={onNavigate} />
       </nav>
 
       <div className="relative border-t border-rule p-2">
