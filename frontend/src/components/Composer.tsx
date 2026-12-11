@@ -21,6 +21,7 @@ export const Composer = forwardRef<ComposerHandle, {
   useEffect(() => {
     const el = ta.current;
     if (!el) return;
+    if (!value) { el.style.height = ""; el.style.overflowY = "hidden"; return; } // natural one-line height
     el.style.height = "0px";
     el.style.height = Math.min(el.scrollHeight, 220) + "px";
     el.style.overflowY = el.scrollHeight > 220 ? "auto" : "hidden";

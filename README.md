@@ -32,7 +32,7 @@ docker compose up --build
 **Tests**
 
 ```bash
-bin/test                    # 60 backend tests (pytest, real Postgres + Redis in Docker)
+bin/test                    # 74 backend tests (pytest, real Postgres + Redis in Docker)
 cd frontend && npm test     # unit tests (vitest)
 cd frontend && npm run e2e  # Playwright end-to-end against the running stack (uses local Chrome)
 ```
@@ -94,6 +94,14 @@ browser ──► nginx gateway ──► Django API ×2 (load-balanced) ──�
 | "Half my documents were written by other people" | Summary and suggested questions per document; prompt-injection detection with a visible warning; sources treated as untrusted data in the prompt; no breaking out of `</source>` |
 | "When I delete something, it should be gone" | Deletes the file, every version, the chunks and embeddings, **and redacts chat answers that quoted it**; account deletion wipes everything |
 
+**Making it easy to use (UX round 2).** After the core was built I used it as a new user would and fixed what got in the way:
+- **First minute:** documents get clean names ("ViralLens_Take-Home__Chat.pdf" becomes "ViralLens Take-Home Chat"), and two files with the same name are numbered. The home screen suggests questions from *your* documents, and one click asks them. You can drop files on any screen.
+- **Suggested questions always work.** Each one is checked against the same relevance gate as a real question before it is shown. I found this while testing: a suggestion got "Not in your documents".
+- **Chat:** attach files from the question box, Copy (with sources) and Ask again under every answer, "Ask next" follow-ups, and a jump-to-latest button. "Not in your documents" offers next steps (rephrase, search all documents, add the document).
+- **Passages mode** (no API key) shows the best match first with only the matching sentence or table row, near-duplicates merged and the rest folded.
+- **Documents list:** ask about, rename or delete a document from its row, filter by status (ready / reading / needs attention), and sort. A "ready – Ask about it" notice appears wherever you are when reading finishes.
+- **Help and mobile:** press `?` for keyboard shortcuts. Every screen was checked at phone width.
+
 **Production concerns built in:** load balancing (nginx in front of 2 API replicas, with
 transparent failover tested by killing a replica under traffic), rate limits (per IP at the edge;
 per user for login, upload and ask, stored in Redis so they hold across replicas), and
@@ -153,9 +161,10 @@ never create duplicate documents or pay for the same question twice.
    detection, citation checks), not solved.
 4. **Parsing quality.** Complex multi-page tables, multi-column layouts and scanned pages can still
    produce bad chunks. Bad input means bad answers.
-5. **Threshold drift.** The relevance gate is calibrated for one embedding model and English text.
+5. **Passages mode picks by search order.** Without an API key, the "best match" comes from search ranking plus a conservative word-match check. It is right for most factual questions. For paraphrased ones ("notice to *end* the lease" when the clause says *terminate*) the right passage can be second. With an API key the model reads all top passages, so this goes away.
+6. **Threshold drift.** The relevance gate is calibrated for one embedding model and English text.
    Other languages or domains need recalibration.
-6. **Cost and latency** for very large uploads (embedding time) and long chats (LLM tokens).
+7. **Cost and latency** for very large uploads (embedding time) and long chats (LLM tokens).
 
 ---
 

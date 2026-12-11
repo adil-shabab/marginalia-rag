@@ -59,15 +59,35 @@ export function parseTable(md: string): { header: string[]; rows: string[][] } |
   return { header: cells(lines[0]), rows: lines.slice(2).map(cells) };
 }
 
-/** How well a passage answers a question: best sentence (or table row) word overlap. Numbers count triple. */
+/** How well a passage answers a question: best sentence (or table row, with its column headers) word overlap.
+ *  Real numbers (32,000, 24) count triple; labels that merely contain digits (Q3, FY2026) count once. */
 export function matchScore(passage: string, question: string, kind: "text" | "table"): number {
   const target = words(question);
-  const units = kind === "table" ? (parseTable(passage)?.rows.map((r) => r.join(" ")) ?? [passage]) : passage.split(/(?<=[.!?])\s+/);
+  const t = kind === "table" ? parseTable(passage) : null;
+  const units = t ? t.rows.map((r) => [...t.header, ...r].join(" ")) : passage.split(/(?<=[.!?])\s+/);
   let best = 0;
   for (const u of units) {
     let s = 0;
-    words(u).forEach((x) => target.has(x) && (s += /\d/.test(x) ? 3 : 1));
+    words(u).forEach((x) => target.has(x) && (s += /^\d[\d.,%]*$/.test(x) ? 3 : 1));
     best = Math.max(best, s);
   }
   return best;
+}
+
+/** Longest run of question words (two or more, at least one meaningful) that appears word-for-word in the passage.
+ *  "rent and deposit" in the question and in a heading is a much stronger signal than the two words apart. */
+export function phraseBonus(passage: string, question: string): number {
+  const toks = (t: string) => t.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const q = toks(question);
+  const p = " " + toks(passage).join(" ") + " ";
+  let best = 0;
+  for (let i = 0; i < q.length; i++) {
+    for (let j = i + 2; j <= q.length; j++) {
+      const span = q.slice(i, j);
+      if (!span.some((w) => !STOP.has(w) && w.length > 2)) continue;
+      if (p.includes(" " + span.join(" ") + " ")) best = Math.max(best, span.filter((w) => !STOP.has(w)).length);
+      else break;
+    }
+  }
+  return best >= 2 ? best : 0;
 }

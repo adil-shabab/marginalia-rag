@@ -50,6 +50,12 @@ nothing was highlighted. The UI looked fine and unit tests passed. The Playwrigh
 caught it because it asserts a highlight is visible. Fix: in passages mode, highlight against the
 user's question instead.
 
+### 6. A "smarter" ranking that was worse (UX round 2)
+To make passages mode lead with the right passage, the AI added a word-overlap re-ranking. Unit tests passed. A new end-to-end test then failed: the document's own name in the question ("…the *lease agreement* say about rent…") made the cover page win. Next, labels like "Q3 FY2026" were weighted like real figures and beat the correct table row. I caught both by re-running a fixed list of 14 test questions in the browser after every change, not just the tests. The final version only overrides search order when a passage is *clearly* better, ignores the document's own name, and weights only real numbers. One case it still can't fix is documented in the README.
+
+### 7. Suggestions that the app itself refused
+The suggested questions ("What does it say about term?") looked fine. Clicking one returned "Not in your documents" because it scored 0.574 against the 0.58 relevance gate. Fix: name the document in the question (0.70+) and drop any suggestion that doesn't pass the gate. The test is `test_unanswerable_suggestions_are_dropped`.
+
 ## How I checked AI output in general
 - **Every phase had tests before moving on**, and the bugs above were caught by tests written in
   *earlier* phases (regression value).

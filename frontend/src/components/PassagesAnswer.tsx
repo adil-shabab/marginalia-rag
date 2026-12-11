@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { ChevronDown, FileText, Info, Table2 } from "lucide-react";
 import { useState } from "react";
 import { highlightProse, highlightRows, parseTable } from "@/lib/highlight";
-import { dedupe, rankForQuestion } from "@/lib/passages";
+import { dedupe, focusQuestion, rankForQuestion } from "@/lib/passages";
 import type { Citation } from "@/lib/types";
 
 function where(c: Citation) {
@@ -11,7 +11,8 @@ function where(c: Citation) {
 }
 
 /** The part of a passage that matters for this question: the matching sentences, or matching table rows. */
-function Excerpt({ c, question, full }: { c: Citation; question: string; full: boolean }) {
+function Excerpt({ c, question: asked, full }: { c: Citation; question: string; full: boolean }) {
+  const question = focusQuestion(asked, c.document_title);
   const table = c.kind === "table" ? parseTable(c.snippet) : null;
   if (table) {
     const hits = highlightRows(table.rows, question);
@@ -113,7 +114,7 @@ export function PassagesAnswer({ citations, question, active, onOpen }: {
                         <span className="text-slate">{where(c)}</span>
                       </span>
                       <span className="line-clamp-2 text-[14px] text-slate">
-                        {c.kind === "table" ? "Table: " + (parseTable(c.snippet)?.header.join(", ") ?? "") : (highlightProse(c.snippet, question).find((p) => p.hit)?.text ?? c.snippet)}
+                        {c.kind === "table" ? "Table: " + (parseTable(c.snippet)?.header.join(", ") ?? "") : (highlightProse(c.snippet, focusQuestion(question, c.document_title)).find((p) => p.hit)?.text ?? c.snippet)}
                       </span>
                     </button>
                   </li>

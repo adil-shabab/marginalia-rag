@@ -3,6 +3,7 @@ import { ArrowDown, Trash2 } from "lucide-react";
 import { FollowUps, MessageActions } from "@/components/MessageActions";
 import { NotFoundHelp } from "@/components/NotFoundHelp";
 import { PassagesAnswer } from "@/components/PassagesAnswer";
+import { focusQuestion } from "@/lib/passages";
 import { useUploads } from "@/lib/uploads";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -45,7 +46,8 @@ export default function ChatPage() {
   const claimOf = (m: Message, n: number) => {
     if (m.status !== "extractive") return claimFor(m.content, n);
     const i = messages.findIndex((x) => x.id === m.id);
-    return [...messages.slice(0, i)].reverse().find((x) => x.role === "user")?.content ?? "";
+    const q = [...messages.slice(0, i)].reverse().find((x) => x.role === "user")?.content ?? "";
+    return focusQuestion(q, m.citations.find((c) => c.n === n)?.document_title ?? "");
   };
 
   const send = useCallback(

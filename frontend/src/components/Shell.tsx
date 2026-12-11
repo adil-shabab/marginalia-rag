@@ -1,7 +1,8 @@
 import { DropAnywhere } from "@/components/DropAnywhere";
+import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { ReadyNotifier } from "@/components/ReadyNotifier";
 import clsx from "clsx";
-import { FileText, LogOut, Menu, MessageSquarePlus, Moon, MoreHorizontal, Sun, Upload, UserRound, X } from "lucide-react";
+import { FileText, Keyboard, LogOut, Menu, MessageSquarePlus, Moon, MoreHorizontal, Sun, Upload, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
@@ -118,6 +119,9 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
             <button role="menuitem" onClick={toggle} className="flex w-full items-center gap-2 rounded-field px-3 py-2 text-[14px] hover:bg-rule/40">
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} {theme === "dark" ? "Light mode" : "Dark mode"}
             </button>
+            <button role="menuitem" onClick={() => { setMenu(false); window.dispatchEvent(new Event("marginalia:shortcuts")); }} className="hidden w-full items-center gap-2 rounded-field px-3 py-2 text-[14px] hover:bg-rule/40 md:flex">
+              <Keyboard className="h-4 w-4" /> Keyboard shortcuts
+            </button>
             <Link role="menuitem" to="/account" onClick={() => { setMenu(false); onNavigate(); }} className="flex items-center gap-2 rounded-field px-3 py-2 text-[14px] hover:bg-rule/40">
               <UserRound className="h-4 w-4" /> Account & privacy
             </Link>
@@ -136,7 +140,13 @@ export default function Shell({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const nav = useNavigate();
   const drawer = useRef<HTMLDivElement>(null);
+  const [help, setHelp] = useState(false);
   useEffect(() => setOpen(false), [loc.pathname]);
+  useEffect(() => {
+    const show = () => setHelp(true);
+    window.addEventListener("marginalia:shortcuts", show);
+    return () => window.removeEventListener("marginalia:shortcuts", show);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -146,6 +156,8 @@ export default function Shell({ children }: { children: ReactNode }) {
       if (e.key === "Escape") setOpen(false);
       // "/" jumps to the question box, unless the user is already typing somewhere.
       const t = e.target as HTMLElement;
+      const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable;
+      if (e.key === "?" && !typing) { e.preventDefault(); setHelp(true); }
       if (e.key === "/" && !["INPUT", "TEXTAREA"].includes(t.tagName) && !t.isContentEditable) {
         const box = document.getElementById("composer");
         if (box) { e.preventDefault(); box.focus(); }
@@ -184,6 +196,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <Logo />
         </header>
         <DropAnywhere />
+        <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
         <ReadyNotifier />
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">{children}</main>
       </div>

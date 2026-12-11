@@ -22,6 +22,21 @@ describe("rankForQuestion", () => {
     const rent = c(2, "L", "Monthly rent is INR 32,000, payable by the 5th. A late fee applies after the 10th.");
     expect(rankForQuestion([lockin, rent], "How much is the monthly rent?")[0].n).toBe(2);
   });
+  it("prefers the passage containing the asked phrase word-for-word", () => {
+    const lockin = c(1, "L", "If the tenant leaves during the lock-in period, the tenant forfeits one month's rent from the deposit.");
+    const clause = c(2, "L", "It may be renewed by consent. 2. Rent and Deposit Monthly rent is INR 32,000. A refundable security deposit of INR 1,60,000 has been paid.");
+    expect(rankForQuestion([lockin, clause], "What does the lease agreement say about rent and deposit?")[0].n).toBe(2);
+  });
+  it("ignores the document's own name when ranking its passages", () => {
+    const cover = c(1, "Lease agreement", "Residential Lease Agreement made on 1 March 2026 between the landlord and tenant.");
+    const clause = c(2, "Lease agreement", "Rent and Deposit Monthly rent is INR 32,000. A security deposit of INR 1,60,000 is refundable.");
+    expect(rankForQuestion([cover, clause], "What does the lease agreement say about rent and deposit?")[0].n).toBe(2);
+  });
+  it("keeps search order when the difference is only label overlap", () => {
+    const table = { ...c(1, "R", "| Region | Q3 FY2025 | Q3 FY2026 |\n|---|---|---|\n| North America | 41.7 | 51.3 |"), kind: "table" as const };
+    const intro = c(2, "R", "Q3 FY2026 Financial Report. Highlights: Revenue grew 18% year on year.");
+    expect(rankForQuestion([table, intro], "What was revenue in North America in Q3 FY2026?")[0].n).toBe(1);
+  });
   it("matches plural question words to singular table headers", () => {
     const title = c(1, "M", "AeroPure X3 Smart Air Purifier user manual, revision C.");
     const table = { ...c(2, "M", "| Specification | Value |\n|---|---|\n| Specification sheet | Coverage 45 m2 |"), kind: "table" as const };

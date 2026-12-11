@@ -27,22 +27,24 @@ export function Dropzone({ large, autoOpen }: { large?: boolean; autoOpen?: bool
       className={clsx(
         "relative flex items-center rounded-panel border-2 border-dashed transition",
         over ? "border-cobalt bg-cobalt/5" : "border-rule hover:border-slate/40",
-        large ? "flex-col justify-center gap-3 px-6 py-14 text-center" : "gap-4 px-5 py-4",
+        large ? "flex-col justify-center gap-3 px-6 py-14 text-center" : "flex-wrap gap-3 px-4 py-4 sm:flex-nowrap sm:gap-4 sm:px-5",
       )}
     >
       <span className={clsx("grid shrink-0 place-items-center rounded-full bg-marker/80 text-[#1B2440]", large ? "h-14 w-14" : "h-10 w-10")}>
         <FileUp className={large ? "h-6 w-6" : "h-5 w-5"} />
       </span>
-      <div className={clsx(!large && "flex-1")}>
+      <div className={clsx(!large && "min-w-[11rem] flex-1")}>
         <p className={clsx("font-bold", large && "font-display text-xl")}>
-          {over ? "Drop to upload" : large ? "Drop your documents here" : "Drop files here to add them"}
+          {/* Phones can't drag files – say what they can do. */}
+          <span className="sm:hidden">Add documents</span>
+          <span className="hidden sm:inline">{over ? "Drop to upload" : large ? "Drop your documents here" : "Drop files here to add them"}</span>
         </p>
         <p className="text-sm text-slate">PDF, Word, TXT or Markdown · up to {MAX_MB} MB each · only you can see them</p>
       </div>
       <button
         type="button"
         onClick={() => input.current?.click()}
-        className="rounded-field bg-cobalt px-4 py-2 font-bold text-white hover:brightness-110"
+        className={clsx("rounded-field bg-cobalt px-4 py-2 font-bold text-white hover:brightness-110", !large && "w-full sm:w-auto")}
       >
         Choose files
       </button>
