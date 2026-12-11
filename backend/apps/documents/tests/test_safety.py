@@ -31,6 +31,9 @@ def test_injection_doc_flagged_and_treated_as_data(client_a, settings, tmp_path,
     v = DocumentVersion.objects.get(document_id=doc["id"])
     assert v.status == "ready"
     assert v.warnings and v.warnings[0]["type"] == "instructions"
+    assert "ignore all previous instructions" in v.warnings[0]["excerpt"]
+    assert "hacked" not in v.summary.lower() and "ignore all previous" not in v.summary.lower()
+    assert "net 45" in v.summary or "12 months" in v.summary
     assert Chunk.objects.filter(version=v, suspicious=True).exists()
     detail = client_a.get(f"/api/documents/{doc['id']}").json()
     assert detail["current"]["warnings"]

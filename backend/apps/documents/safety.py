@@ -19,5 +19,16 @@ _RX = re.compile("|".join(PATTERNS), re.IGNORECASE)
 
 
 def find_injection(text: str):
+    """Return the sentence containing the suspicious instruction (trimmed), or None."""
     m = _RX.search(text)
-    return m.group(0) if m else None
+    if not m:
+        return None
+    start = max(text.rfind(".", 0, m.start()), text.rfind("\n", 0, m.start())) + 1
+    end_candidates = [i for i in (text.find(".", m.end()), text.find("\n", m.end())) if i != -1]
+    end = min(end_candidates) + 1 if end_candidates else len(text)
+    sentence = " ".join(text[start:end].split())
+    return sentence if len(sentence) <= 160 else sentence[:157] + "…"
+
+
+def is_suspicious(text: str) -> bool:
+    return bool(_RX.search(text))

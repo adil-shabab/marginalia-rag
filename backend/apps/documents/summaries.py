@@ -55,8 +55,11 @@ def summarize(title, chunks):
 
 def extractive_summary(title, chunks):
     """No-LLM fallback: first sentences of prose + questions built from table row labels."""
+    from .safety import is_suspicious
+
     prose = " ".join(c for c in chunks if not c.startswith("|"))
-    sentences = re.split(r"(?<=[.!?])\s+", prose)
+    # Never repeat injected instructions back to the user as if they were a summary.
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", prose) if s and not is_suspicious(s)]
     summary = " ".join(sentences[:3])[:500]
     labels = []
     for c in chunks:
