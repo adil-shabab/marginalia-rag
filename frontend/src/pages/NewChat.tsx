@@ -25,6 +25,11 @@ export default function NewChat() {
   const [scope, setScope] = useState<string[]>(() => (params.get("doc") ? [params.get("doc")!] : []));
   const [starting, setStarting] = useState(false);
   const autoSent = useRef(false);
+  // "Ask about it" links can arrive while this screen is already open – follow ?doc= changes.
+  const docParam = params.get("doc");
+  useEffect(() => {
+    if (docParam) setScope([docParam]);
+  }, [docParam]);
 
   async function start(question: string, onlyDoc?: string) {
     setStarting(true);

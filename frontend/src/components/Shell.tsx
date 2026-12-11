@@ -1,4 +1,5 @@
 import { DropAnywhere } from "@/components/DropAnywhere";
+import { ReadyNotifier } from "@/components/ReadyNotifier";
 import clsx from "clsx";
 import { FileText, LogOut, Menu, MessageSquarePlus, Moon, MoreHorizontal, Sun, Upload, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -183,6 +184,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <Logo />
         </header>
         <DropAnywhere />
+        <ReadyNotifier />
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">{children}</main>
       </div>
     </div>

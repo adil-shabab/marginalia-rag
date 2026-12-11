@@ -118,3 +118,26 @@ def test_unanswerable_suggestions_are_dropped(client_a, settings, tmp_path, monk
     f = SimpleUploadedFile("h.pdf", (FIX / "acme-handbook-v1.pdf").read_bytes(), content_type="application/pdf")
     doc = client_a.post("/api/documents", {"file": f}, format="multipart").json()
     assert client_a.get(f"/api/documents/{doc['id']}").json()["suggested_questions"] == ["Good question?"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_rename_refreshes_suggested_questions(client_a, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    settings.RETRIEVAL_MIN_SCORE = -1
+    f = SimpleUploadedFile("acme.txt", b"1. Annual Leave Employees get 24 days of annual leave each year. " * 3, content_type="text/plain")
+    doc = client_a.post("/api/documents", {"file": f}, format="multipart").json()
+    assert any("the acme" in q for q in client_a.get(f"/api/documents/{doc['id']}").json()["suggested_questions"])
+    client_a.patch(f"/api/documents/{doc['id']}", {"title": "HR handbook"}, format="json")
+    qs = client_a.get(f"/api/documents/{doc['id']}").json()["suggested_questions"]
+    assert qs and all("acme" not in q.lower() for q in qs) and any("the HR handbook" in q for q in qs)
+
+
+@pytest.mark.parametrize("title,ref", [
+    ("Lease agreement", "the lease agreement"),
+    ("StackHarbor proposal", "the StackHarbor proposal"),
+    ("HEPA filter guide", "the HEPA filter guide"),
+    ("ViralLens Take-Home Chat With Your Documents", "ViralLens Take-Home Chat With Your Documents"),
+])
+def test_doc_ref(title, ref):
+    from apps.documents.summaries import _doc_ref
+    assert _doc_ref(title) == ref

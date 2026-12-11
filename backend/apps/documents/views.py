@@ -40,6 +40,19 @@ class DocumentViewSet(ModelViewSet):
         data["duplicate_of"] = {"id": str(dup.id), "title": dup.title} if dup else None
         return Response(data, status=status.HTTP_201_CREATED)
 
+    def perform_update(self, serializer):
+        old = serializer.instance.title
+        doc = serializer.save()
+        # Suggested questions name the document; refresh them so they use the new name.
+        if doc.title != old:
+            from django.db import transaction
+
+            from .tasks import _safe_delay, summarize_version
+
+            cur = doc.versions.filter(is_current=True).first()
+            if cur:
+                transaction.on_commit(lambda: _safe_delay(summarize_version, cur.pk))
+
     def perform_destroy(self, instance):
         services.delete_document(instance)
 

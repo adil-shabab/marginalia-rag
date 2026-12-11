@@ -15,7 +15,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback<Ctx>((kind, text, action) => {
     const id = ++seq;
     setItems((xs) => [...xs.slice(-3), { id, kind, text, action }]);
-    setTimeout(() => dismiss(id), kind === "error" ? 7000 : 4000);
+    setTimeout(() => dismiss(id), action ? 9000 : kind === "error" ? 7000 : 4000);
   }, []);
   const Icon = { success: CheckCircle2, error: AlertTriangle, info: Info };
   return (

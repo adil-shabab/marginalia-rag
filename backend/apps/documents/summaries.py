@@ -95,13 +95,20 @@ def section_headings(text: str) -> list[str]:
     return found
 
 
+def _keeps_case(w: str) -> bool:
+    """Acronyms (HEPA) and brand names with inner capitals (StackHarbor, iPhone) keep their case."""
+    return any(c.isupper() for c in w[1:])
+
+
 def _about(h: str) -> str:
-    return " ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in h.split())
+    return " ".join(w if _keeps_case(w) else w.lower() for w in h.split())
 
 
 def _doc_ref(title: str) -> str:
     """'Lease agreement' -> 'the lease agreement'. Naming the document makes the question findable."""
-    return "the " + _about(title) if not any(c.isupper() for w in title.split()[1:] for c in w) else title
+    words = title.split()
+    proper = any(w[:1].isupper() for w in words[1:]) and not all(_keeps_case(w) or not w[:1].isupper() for w in words[1:])
+    return title if proper else "the " + _about(title)
 
 
 def extractive_summary(title, chunks):
