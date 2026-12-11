@@ -1,7 +1,9 @@
 name: docchat
 
 x-backend-env: &backend-env
-  env_file: .env
+  env_file:
+    - path: .env          # optional: add ANTHROPIC_API_KEY here for AI answers
+      required: false
   environment:
     POSTGRES_HOST: db
     REDIS_URL: redis://redis:6379/0

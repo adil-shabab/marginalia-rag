@@ -42,3 +42,20 @@ instructions…"* on the document page as if it were the summary. Tests didn't c
 they only checked that a summary existed. I caught it by looking at the UI screenshot. Fix: the
 fallback skips sentences flagged by the injection detector, and the test now asserts the
 summary contains the real content and not the injected text.
+
+### 5. Highlighting silently did nothing in passages mode (F10)
+The evidence panel highlights the sentence that matches the *answer sentence carrying `[n]`*. In
+passages mode (no API key) there is no answer sentence, only a `**title**, page 3 [1]` header, so
+nothing was highlighted. The UI looked fine and unit tests passed. The Playwright end-to-end test
+caught it because it asserts a highlight is visible. Fix: in passages mode, highlight against the
+user's question instead.
+
+## How I checked AI output in general
+- **Every phase had tests before moving on**, and the bugs above were caught by tests written in
+  *earlier* phases (regression value).
+- **Live smoke tests against the real Docker stack** after backend phases, because eager-mode
+  Celery and mocked LLMs hide integration problems (see #2).
+- **Screenshots of every UI phase**, because layout and copy problems don't show up in tests
+  (see #4).
+- **Measuring instead of guessing:** the relevance threshold was calibrated on real embeddings
+  (`docs/calibration.md`), not picked by the AI.

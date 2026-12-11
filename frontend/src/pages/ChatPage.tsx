@@ -33,6 +33,14 @@ export default function ChatPage() {
 
   const messages = [...(conv.data?.messages || []), ...live];
 
+  // What the highlighter should look for: the answer sentence carrying [n], or – when there is
+  // no written answer (passages-only mode) – the question that was asked.
+  const claimOf = (m: Message, n: number) => {
+    if (m.status !== "extractive") return claimFor(m.content, n);
+    const i = messages.findIndex((x) => x.id === m.id);
+    return [...messages.slice(0, i)].reverse().find((x) => x.role === "user")?.content ?? "";
+  };
+
   const send = useCallback(
     async (question: string) => {
       const now = new Date().toISOString();
@@ -130,13 +138,13 @@ export default function ChatPage() {
                       <Answer
                         message={m}
                         active={active?.msg === m.id ? active.c.n : null}
-                        onCite={(c) => setActive({ c, claim: claimFor(m.content, c.n), msg: m.id })}
+                        onCite={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
                       />
                       {!m.pending && (
                         <SourceList
                           citations={m.citations}
                           active={active?.msg === m.id ? active.c.n : null}
-                          onOpen={(c) => setActive({ c, claim: claimFor(m.content, c.n), msg: m.id })}
+                          onOpen={(c) => setActive({ c, claim: claimOf(m, c.n), msg: m.id })}
                         />
                       )}
                     </>
