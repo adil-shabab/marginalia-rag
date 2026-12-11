@@ -6,6 +6,8 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import AuthPage from "@/pages/AuthPage";
 import Shell from "@/components/Shell";
 import { ToastProvider } from "@/lib/toast";
+import { UploadsProvider } from "@/lib/uploads";
+import Library from "@/pages/Library";
 
 const qc = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: (n, e: any) => n < 2 && !(e?.status >= 400 && e?.status < 500) } },
@@ -51,16 +53,18 @@ export default function App() {
               path="/*"
               element={
                 <Protected>
+                  <UploadsProvider>
                   <Shell>
                     <Routes>
                       <Route path="/" element={<Placeholder name="new chat" />} />
                       <Route path="/c/:id" element={<Placeholder name="chat" />} />
-                      <Route path="/documents" element={<Placeholder name="documents" />} />
+                      <Route path="/documents" element={<Library />} />
                       <Route path="/documents/:id" element={<Placeholder name="document" />} />
                       <Route path="/account" element={<Placeholder name="account" />} />
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                   </Shell>
+                  </UploadsProvider>
                 </Protected>
               }
             />
