@@ -38,10 +38,25 @@ services:
     build: ./backend
     <<: *backend-env
     volumes: [media:/data/media]
+    deploy:
+      replicas: 2          # load-balanced by the gateway
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
-    ports: ["8000:8000"]
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports: ["${PORT:-8080}:80"]
+    depends_on:
+      backend: {condition: service_healthy}
 
   worker:
     build: ./backend
