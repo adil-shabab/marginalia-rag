@@ -56,8 +56,11 @@ def ingest_version(self, version_id):
     except ParseError as e:
         _fail(v.pk, str(e))
         return "failed"
-    except IntegrityError:
-        return "gone"  # document deleted mid-ingest; cascade already removed rows
+    except (IntegrityError, FileNotFoundError):
+        if not DocumentVersion.objects.filter(pk=version_id).exists():
+            return "gone"  # document deleted mid-ingest; cascade already removed rows
+        _fail(version_id, "The uploaded file is missing. Please upload it again.")
+        return "failed"  # document deleted mid-ingest; cascade already removed rows
     except Exception as e:  # unexpected – retry, then fail with a generic message
         log.exception("ingest failed version=%s", version_id)
         if self.request.retries < self.max_retries and not self.request.is_eager:

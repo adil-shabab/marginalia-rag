@@ -27,6 +27,7 @@ class Message(models.Model):
         NOT_FOUND = "not_found"      # honest refusal – nothing relevant in the documents
         EXTRACTIVE = "extractive"    # no LLM configured – showing best passages
         ERROR = "error"
+        REDACTED = "redacted"        # source document was deleted
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")

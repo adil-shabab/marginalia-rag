@@ -43,6 +43,18 @@ class DocumentViewSet(ModelViewSet):
         v = services.add_version(doc, request.FILES.get("file"))
         return Response(VersionSerializer(v).data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=["delete"], url_path=r"versions/(?P<version_id>[0-9a-f-]+)")
+    def delete_version(self, request, pk=None, version_id=None):
+        doc = self.get_object()
+        v = get_object_or_404(doc.versions, pk=version_id)
+        if v.is_current:
+            return Response(
+                {"error": {"code": "current_version", "message": "This is the version answers use. Delete the whole document instead."}},
+                status=409,
+            )
+        services.delete_version(v)
+        return Response(status=204)
+
     @action(detail=True, methods=["post"])
     def reprocess(self, request, pk=None):
         """Retry a failed (or stuck) latest version."""

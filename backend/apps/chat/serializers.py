@@ -6,9 +6,22 @@ from .models import Conversation, Message
 
 
 class MessageSerializer(serializers.ModelSerializer):
+    citations = serializers.SerializerMethodField()
+
     class Meta:
         model = Message
         fields = ["id", "role", "content", "status", "citations", "created_at"]
+
+    def get_citations(self, m):
+        current = self.context.get("current_versions", {})
+        out = []
+        for c in m.citations:
+            c = dict(c)
+            cur = current.get(c.get("document_id"))
+            # The answer was based on an older version than the one now in use.
+            c["outdated"] = cur is not None and cur != c.get("version_no")
+            out.append(c)
+        return out
 
 
 class ConversationSerializer(serializers.ModelSerializer):
@@ -29,7 +42,16 @@ class ConversationSerializer(serializers.ModelSerializer):
 
 
 class ConversationDetailSerializer(ConversationSerializer):
-    messages = MessageSerializer(many=True, read_only=True)
+    messages = serializers.SerializerMethodField()
+
+    def get_messages(self, conv):
+        from apps.documents.models import DocumentVersion
+
+        current = dict(
+            DocumentVersion.objects.filter(owner=conv.owner, is_current=True).values_list("document_id", "version_no")
+        )
+        current = {str(k): v for k, v in current.items()}
+        return MessageSerializer(conv.messages.all(), many=True, context={"current_versions": current}).data
 
     class Meta(ConversationSerializer.Meta):
         fields = ConversationSerializer.Meta.fields + ["messages"]

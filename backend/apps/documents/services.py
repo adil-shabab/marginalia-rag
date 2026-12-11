@@ -5,7 +5,7 @@ from django.db import transaction
 from django.db.models import Max
 
 from . import storage
-from .models import Document, DocumentVersion
+from .models import Chunk, Document, DocumentVersion
 from .validation import validate_upload
 
 
@@ -70,21 +70,60 @@ def promote_version(version_id):
         v = DocumentVersion.objects.select_related("document").get(pk=version_id)
         Document.objects.select_for_update().get(pk=v.document_id)
         cur = DocumentVersion.objects.filter(document_id=v.document_id, is_current=True).first()
-        if cur and cur.version_no >= v.version_no:
+        if cur and cur.pk == v.pk:
+            return True  # re-ingest of the current version (e.g. task redelivery)
+        if cur and cur.version_no > v.version_no:
+            # A newer version finished first; this one is already outdated – drop its chunks.
+            Chunk.objects.filter(version=v).delete()
             return False
         if cur:
             DocumentVersion.objects.filter(pk=cur.pk).update(is_current=False)
+            # Old text is removed from the index, so it can never be used for an answer again.
+            Chunk.objects.filter(version=cur).delete()
         DocumentVersion.objects.filter(pk=v.pk).update(is_current=True)
         return True
 
 
+REMOVED_ANSWER = "This answer was removed because a document it used was deleted."
+
+
+def redact_messages(document_ids):
+    """Answers derived from deleted documents are removed too – not just the file."""
+    from apps.chat.models import Message
+
+    ids = {str(i) for i in document_ids}
+    msgs = Message.objects.filter(role="assistant").exclude(citations=[])
+    # Narrow with a JSON containment query per document id, then double-check in Python.
+    from django.db.models import Q
+
+    q = Q()
+    for i in ids:
+        q |= Q(citations__contains=[{"document_id": i}])
+    for m in msgs.filter(q):
+        if any(c.get("document_id") in ids for c in m.citations):
+            m.content = REMOVED_ANSWER
+            m.citations = []
+            m.status = "redacted"
+            m.save(update_fields=["content", "citations", "status"])
+
+
 def delete_document(doc):
-    """Hard delete: DB rows (versions, chunks cascade) and every stored file."""
+    """Hard delete: versions, chunks, stored files and answers that quoted it."""
     paths = list(doc.versions.values_list("file_path", flat=True))
     with transaction.atomic():
+        redact_messages([doc.pk])
         doc.delete()
     for p in paths:
         storage.delete_file(p)
+
+
+def delete_version(version):
+    """Delete one non-current version (file + any chunks)."""
+    if version.is_current:
+        raise ValueError("current")
+    path = version.file_path
+    version.delete()
+    storage.delete_file(path)
 
 
 def delete_all_user_data(user):
