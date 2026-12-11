@@ -1,0 +1,48 @@
+name: docchat
+
+x-backend-env: &backend-env
+  env_file: .env
+  environment:
+    POSTGRES_HOST: db
+    REDIS_URL: redis://redis:6379/0
+    MEDIA_ROOT: /data/media
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: docchat
+      POSTGRES_USER: docchat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docchat}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docchat"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    build: ./backend
+    <<: *backend-env
+    command: python manage.py migrate --noinput
+    depends_on:
+      db: {condition: service_healthy}
+
+  backend:
+    build: ./backend
+    <<: *backend-env
+    volumes: [media:/data/media]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    ports: ["8000:8000"]
+
+volumes:
+  pgdata:
+  media:

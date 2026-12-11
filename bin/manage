@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+set -e
+cd "$(dirname "$0")/.."
+docker compose up -d db redis >/dev/null
+docker compose run --rm --no-deps -v "$PWD/backend:/app" backend python manage.py "$@"

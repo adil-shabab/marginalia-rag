@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+# Run the backend test-suite inside Docker against real Postgres + Redis.
+set -e
+cd "$(dirname "$0")/.."
+docker compose up -d db redis >/dev/null
+docker compose run --rm --no-deps -v "$PWD/backend:/app" \
+  -e TESTING=1 -e EMBEDDING_PROVIDER=hash -e CELERY_TASK_ALWAYS_EAGER=1 -e ANTHROPIC_API_KEY= \
+  backend pytest "$@"
